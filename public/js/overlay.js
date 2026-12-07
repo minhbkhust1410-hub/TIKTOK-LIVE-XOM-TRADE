@@ -889,6 +889,8 @@ function setChartSharpness(sharp = true) {
 window.setChartRatio = setChartRatio;
 window.setChartSharpness = setChartSharpness;
 
+const TV_EMBED_SYMBOLS = { 'OANDA:XAUUSD': 'FOREXCOM:XAUUSD' };
+
 function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = false, chartMode = currentChartMode) {
   const container = $('tv_chart_container');
   if (!container) return;
@@ -907,7 +909,7 @@ function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = fa
         ? '1H'
         : `${tf}M`;
   if ($('forexBoardTitle')) {
-    $('forexBoardTitle').textContent = `📺 ĐẠI MÀN CHIẾU NẾN · ${symbolNames[symbol] || symbol} (${tfText})`;
+    $('forexBoardTitle').textContent = `${symbolNames[symbol] || symbol} · ${tfText}`;
   }
 
   const normalizedMode = chartMode || 'mt5-dark';
@@ -938,7 +940,10 @@ function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = fa
 
   if (normalizedMode === 'tradingview') {
     if (mt5Chart) { mt5Chart.destroy(); mt5Chart = null; }
-    const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%23131722&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
+    // OANDA's XAUUSD feed prints 3 decimals and a volume pane; FOREXCOM shows the
+    // same spot gold with 2 decimals and no volume bars, which reads cleaner on stream.
+    const embedSymbol = TV_EMBED_SYMBOLS[symbol] || symbol;
+    const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(embedSymbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%23131722&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
     const existingIframe = container.querySelector('iframe');
     if (existingIframe) {
       if (existingIframe.src !== directEmbedUrl) existingIframe.src = directEmbedUrl;
@@ -1000,9 +1005,12 @@ async function refreshLiveGoldPrice() {
       ? '• VỪA ĐỒNG BỘ'
       : delta === 0
         ? '• KHÔNG ĐỔI / PHIÊN'
-        : `${isUp ? '▲ +' : '▼ '}${Math.abs(delta).toFixed(2)} · ${isUp ? '+' : ''}${diffPct.toFixed(3)}% PHIÊN`;
+        : `${isUp ? '▲ +' : '▼ −'}${Math.abs(delta).toFixed(2)}${diffPct === null ? '' : ` (${isUp ? '+' : ''}${diffPct.toFixed(2)}%)`}`;
     diffEl.className = `price-diff ${isUp === false ? 'bear' : 'bull'}`;
-    if (statusEl) statusEl.textContent = status === 'fresh' ? '● XAU SPOT · 30s' : '⚠ XAU SPOT · DỮ LIỆU CŨ';
+    if (statusEl) {
+      statusEl.textContent = status === 'fresh' ? '● XAU SPOT · 30s' : '⚠ GIÁ CŨ';
+      statusEl.classList.toggle('is-warn', status !== 'fresh');
+    }
     if (pillEl) {
       pillEl.title = `XAU/USD spot · nguồn ${quote.source || 'xaus.com'} · ${quote.asOf || 'đang cập nhật'}`;
       pillEl.classList.toggle('tick-up', isUp === true && delta !== 0);
@@ -1028,7 +1036,10 @@ async function refreshLiveGoldPrice() {
     priceEl.textContent = '—';
     diffEl.textContent = 'ĐANG CHỜ XAU/USD SPOT';
     diffEl.className = 'price-diff bear';
-    if (statusEl) statusEl.textContent = '⚠ CHƯA CÓ DỮ LIỆU THỰC';
+    if (statusEl) {
+      statusEl.textContent = '⚠ CHƯA CÓ GIÁ';
+      statusEl.classList.add('is-warn');
+    }
     if (pillEl) pillEl.title = 'Chưa nhận được giá XAU/USD spot — không hiển thị giá mô phỏng.';
   }
 }
