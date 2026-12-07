@@ -77,7 +77,7 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
   - Khi một bài đang phát, nhạc nền và giọng đọc tự tắt; riêng lời cảm ơn quà vẫn đọc.
 - **Show ca nhạc:**
   - Bật trong admin, mục "Show ca nhạc". Mỗi dòng nhập: `link YouTube | tên | ca sĩ | thể loại`.
-  - Cấu hình nằm ở `config.show` (ratio 0.7, blockSize 3) và `config.showSongs`. Hiện có bài "Tìm Em (ctri Remix)".
+  - Cấu hình nằm ở `config.show` (ratio 0.7, blockSize 3) và `config.showSongs`. Hiện có 51 bài (17 V-pop, 9 ballad/acoustic, 7 remix Việt, 9 pop US-UK, 6 EDM, 3 funk). Bản sao danh sách nằm ở `config/show-songs.json`; cấu hình đang chạy thì nằm trong dữ liệu `output/qa-v2/data`. Mọi link đều đã kiểm tra cho phép nhúng qua YouTube oEmbed. Bài nào YouTube chặn khi phát thì trình phát tự bỏ qua sang bài kế. Hai bài Bắc Bling và Cupid không có bản cho nhúng nên không đưa vào.
   - YouTube bắt buộc khung phát hiện ra, tối thiểu 200×200, nên ô này không được ẩn.
 - **Order nhạc:**
   - Hiện đang **tắt**. Bật trong admin, mục "Order nhạc bằng quà".
