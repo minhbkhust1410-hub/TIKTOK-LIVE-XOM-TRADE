@@ -107,6 +107,8 @@ export function createHall(parent, options = {}) {
       </div>
       <span class="trader-speech" aria-hidden="true"></span>
       <span class="trader-gesture" aria-hidden="true"></span>
+      <span class="trader-face" aria-hidden="true"></span>
+      <span class="trader-prop" aria-hidden="true"></span>
       <small class="seat-vacant" hidden></small>
     `;
     parent.append(element);
@@ -607,6 +609,63 @@ export function createHall(parent, options = {}) {
       }
     });
   };
+
+  // ── Hoạt động riêng của từng người (07/12): ai cũng có lúc quay mặt ra
+  // khán giả, ăn bún, uống trà đá, lướt điện thoại, nhún theo nhạc, đứng dậy
+  // vươn vai, ngủ gật, vỗ tay… Mỗi ghế có nhịp riêng nên đám đông không bao
+  // giờ cùng động tác. Biểu cảm khi quay mặt đổi theo không khí phố (mood).
+  const ACTIVITIES = [
+    { name: 'turn', weight: 5, ms: [2600, 4200] },
+    { name: 'eat', weight: 2, ms: [3200, 5200], prop: ['🍜', '🥢', '🍢', '🥖'] },
+    { name: 'drink', weight: 2, ms: [2600, 4200], prop: ['🧋', '🥤', '☕', '🍺'] },
+    { name: 'phone', weight: 2, ms: [3000, 5000], prop: ['📱'] },
+    { name: 'stretch', weight: 2, ms: [1800, 2600], prop: ['🙆'] },
+    { name: 'sleep', weight: 1, ms: [4000, 6500], prop: ['💤'] },
+    { name: 'clap', weight: 2, ms: [1800, 3000], prop: ['👏'] },
+    { name: 'fan', weight: 1, ms: [3000, 5000], prop: ['🪭'] },
+    { name: 'dance', weight: 0, ms: [3500, 6000], prop: ['🎵', '🎶', '💃', '🕺'] }
+  ];
+  const FACES = {
+    idle: ['😆', '😜', '🤭', '😏', '🥸', '😎', '🤪', '😋'],
+    celebrate: ['🤑', '😎', '🥳', '😍', '🤩'],
+    tense: ['😱', '😭', '🥶', '😵‍💫', '🤯', '😤'],
+    social: ['😂', '🤣', '😝', '🫢'],
+    welcome: ['🥰', '👋', '😊', '🤗']
+  };
+  const ACT_CLASSES = ACTIVITIES.map(a => `act-${a.name}`);
+  const rand = ([lo, hi]) => lo + Math.random() * (hi - lo);
+  const chooseActivity = () => {
+    const music = document.body.classList.contains('music-live');
+    const mood = parent.dataset.mood || 'idle';
+    const pool = ACTIVITIES.map(a => ({ ...a, weight: a.name === 'dance' ? (music ? 9 : 0) : a.name === 'turn' && mood !== 'idle' ? 9 : a.name === 'sleep' && mood !== 'idle' ? 0 : a.weight }));
+    let r = Math.random() * pool.reduce((s, a) => s + a.weight, 0);
+    return pool.find(a => (r -= a.weight) < 0) || pool[0];
+  };
+  const busy = slot => /(talking|walking-in|awaiting-newcomer|on-comedy-stage|newcomer-spotlight|crowd-wave-active)/.test(slot.element.className);
+  const clearActivity = slot => {
+    slot.element.classList.remove('acting', ...ACT_CLASSES);
+    slot.element.querySelector('.trader-face').textContent = '';
+    slot.element.querySelector('.trader-prop').textContent = '';
+  };
+  const runActivity = slot => {
+    if (slot.currentUserId == null || busy(slot) || document.hidden) {
+      slot.actTimer = setTimeout(() => runActivity(slot), 2500 + Math.random() * 4000);
+      return;
+    }
+    const act = chooseActivity();
+    const mood = parent.dataset.mood || 'idle';
+    clearActivity(slot);
+    if (act.name === 'turn') slot.element.querySelector('.trader-face').textContent = pick(FACES[mood] || FACES.idle);
+    if (act.prop) slot.element.querySelector('.trader-prop').textContent = pick(act.prop);
+    slot.element.classList.add('acting', `act-${act.name}`);
+    slot.actTimer = setTimeout(() => {
+      clearActivity(slot);
+      // Nghỉ một lúc trước động tác kế tiếp; nhạc đang phát thì nghỉ ngắn hơn.
+      const rest = document.body.classList.contains('music-live') ? [600, 2200] : [1500, 6000];
+      slot.actTimer = setTimeout(() => runActivity(slot), rand(rest));
+    }, rand(act.ms));
+  };
+  slots.forEach((slot, i) => { slot.actTimer = setTimeout(() => runActivity(slot), 800 + i * 330 + Math.random() * 5000); });
 
   setMood('idle');
   stageCrowdTalk();

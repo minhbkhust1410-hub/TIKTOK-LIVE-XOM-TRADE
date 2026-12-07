@@ -281,7 +281,7 @@ test('Vietnamese Voice Engine: 7. Stop & Aborted Audio Do Not Trigger Browser Fa
     assert.ok(overlayJs.includes('shouldSpeakCelebration'), 'Overlay must deduplicate social celebration TTS');
     assert.ok(overlayJs.includes('autoFeatures?.comedy'), 'Overlay comedy interval must respect autoFeatures.comedy');
     assert.ok(overlayJs.includes('autoFeatures?.legend'), 'Overlay legend interval must respect autoFeatures.legend');
-    assert.ok(overlayHtml.includes('overlay.js?v=hang-rong-v8.23'), 'overlay.html must bump overlay.js cache buster');
+    assert.ok(overlayHtml.includes('overlay.js?v=hang-rong-v8.25'), 'overlay.html must bump overlay.js cache buster');
     assert.ok(adminHtml.includes('id="tugVisible"'), 'admin.html must include tugVisible toggle');
     assert.ok(overlayHtml.includes('id="butVisitLayer"'), 'overlay.html must render #butVisitLayer');
     assert.ok(!overlayHtml.includes('0866'), 'overlay.html must not expose phone number');

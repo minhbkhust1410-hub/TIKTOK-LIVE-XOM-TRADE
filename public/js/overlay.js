@@ -1,7 +1,7 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.15';
+import { createHall } from './hall.js?v=hang-rong-v5.17';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
@@ -636,6 +636,8 @@ const musicPlayer = createMusicPlayer({
 });
 const stageLights = createStageLights($('hall').parentElement);
 const ytPlayer = createYoutubePlayer($('stage'));
+// Cả xóm nhún nhảy khi đang có bài show/order phát (hall.js đọc class này).
+setInterval(() => document.body.classList.toggle('music-live', musicFocusActive), 1000);
 
 // ---------------------------------------------------------------------------
 // Order nhạc bằng quà: server giữ hàng chờ, màn hình phát chính phát bài.
