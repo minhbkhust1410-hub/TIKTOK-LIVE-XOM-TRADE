@@ -8,7 +8,7 @@ export const MUSIC_GENRES = [
   { id: 'pop-vui', label: 'Pop vui tươi' },
   { id: 'funk-jazz', label: 'Funk / Jazz / Swing' },
   { id: 'lofi-chill', label: 'Lo-fi / Chill' },
-  { id: 'acoustic', label: 'Acoustic / Mộc' },
+  { id: 'acoustic', label: 'Piano / Nhẹ nhàng' },
   { id: 'khac', label: 'Khác' }
 ];
 export const MUSIC_GENRE_IDS = MUSIC_GENRES.map(g => g.id);
