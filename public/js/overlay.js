@@ -1,13 +1,14 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.3';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.18';
+import { createHall } from './hall.js?v=hang-rong-v5.20';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
 import { createMusicPlayer, trackCredit } from './music-player.js?v=hang-rong-v1.2';
 import { createStageLights } from './stage-lights.js?v=hang-rong-v1.3';
 import { createYoutubePlayer } from './youtube-player.js?v=hang-rong-v1.0';
+import { createTeaStall } from './tea-stall.js?v=hang-rong-v1.1';
 import { createVoiceEngine } from './voice-engine.js?v=voice-queue-v3.7';
 import { resolveWsUrl } from './ws-url.js';
 import { pickButAppearance, BUT_CONTACT_DISPLAY } from './but-lines.js?v=but-v4';
@@ -636,6 +637,7 @@ const musicPlayer = createMusicPlayer({
 });
 const stageLights = createStageLights($('hall').parentElement);
 const ytPlayer = createYoutubePlayer($('stage'));
+const teaStall = createTeaStall($('stage'), $('hall'), { findSeat: (id, name) => hall.findSeat?.(id, name) });
 // Cả xóm nhún nhảy khi đang có bài show/order phát (hall.js đọc class này).
 setInterval(() => document.body.classList.toggle('music-live', musicFocusActive), 1000);
 
@@ -2711,6 +2713,7 @@ async function connect() {
       }
 
       if (msg.type === 'state') render(msg.data);
+      if (msg.type === 'tea_order') teaStall.order(msg.data);
 
       // Visual commands use an event ID and can be recovered by HTTP after a
       // reconnect.  Handle them once here, then skip the legacy branches.

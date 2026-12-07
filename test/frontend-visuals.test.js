@@ -261,7 +261,7 @@ test('Visual Frontend Suite: 9. Hall Base Companion Limit & Real TikTok Visitor 
 
     // Server boots cleanly in live mode without fake 100-person demo filler
     assert.ok(data.hall, 'Missing hall in state snapshot');
-    assert.equal(data.hall.capacity, 28, 'Hall capacity must be 28');
+    assert.equal(data.hall.capacity, 36, 'Hall capacity must be 36');
     assert.equal(data.hall.mode, 'live');
     assert.equal(data.hall.totalParticipants, 0);
     assert.equal(data.hall.leaderboard.length, 0);

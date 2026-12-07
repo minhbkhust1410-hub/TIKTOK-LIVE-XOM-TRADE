@@ -22,7 +22,7 @@ test('1000 members join despite a full ritual queue, survive reconnect and do no
   let writes=0;e.on('stats',()=>writes++);
   for(let i=0;i<1000;i++) assert.equal(e.ingest(event('comment','member'+i)).joined,true);
   assert.equal(e.queue.length,1);assert.equal(e.snapshot().hall.totalParticipants,1000);
-  assert.ok(e.snapshot().hall.seats.length<=28);assert.ok(JSON.stringify(e.snapshot()).length<40000);
+  assert.ok(e.snapshot().hall.seats.length<=36);assert.ok(JSON.stringify(e.snapshot()).length<40000);
   assert.ok(writes<=2);e.flushParticipants(true);assert.ok(writes<=3);
   const again=e.ingest(event('comment','member999',{content:'Nội dung mới nhất'}));
   assert.equal(again.joined,true);assert.equal(e.stats.session.participants.member999.lastComment,'Nội dung mới nhất');
@@ -39,7 +39,7 @@ test('top four remain fixed while every other member gets a turn without duplica
   for(let page=0;page<4;page++) {
     const view=hallView(donors,participants,page*10000,0),seats=view.seats.filter(Boolean);
     assert.deepEqual(seats.slice(0,4).map(x=>x.id),['d0','d1','d2','d3']);
-    assert.equal(new Set(seats.map(x=>x.id)).size,seats.length);assert.ok(seats.length<=28);
+    assert.equal(new Set(seats.map(x=>x.id)).size,seats.length);assert.ok(seats.length<=36);
     for(const user of seats)seen.add(user.id);
     assert.equal(view.offscreenParticipants,view.totalParticipants-seats.length);
   }

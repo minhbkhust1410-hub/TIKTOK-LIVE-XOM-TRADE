@@ -2,7 +2,8 @@
 export const SCENE_VERSION = 'wooden-temple-v2';
 export const RUNTIME_REVISION = 'wooden-temple-v2.7';
 export const HALL_CAPACITY = 40;
-export const VISIBLE_HALL_CAPACITY = 28;
+// 07/12 tối: thêm hàng khách thứ 4, người nhỏ lại → 36 ghế nhìn thấy.
+export const VISIBLE_HALL_CAPACITY = 36;
 export const PINNED_DONORS = 4;
 export const HALL_ROTATION_MS = 10000;
 // A new viewer keeps a fixed front guest seat this long so they can watch
@@ -57,14 +58,16 @@ export const HALL_AISLE = Object.freeze({ left: 428, right: 652 });
 export const GUESTS_PER_ROW = 8;
 const GUEST_ROWS = Object.freeze([
   null,
-  { y: 1068, spacing: 112, scale: .62 },
-  { y: 1207, spacing: 112, scale: .68 },
-  { y: 1354, spacing: 112, scale: .74 },
+  { y: 1050, spacing: 112, scale: .52 },
+  { y: 1163, spacing: 112, scale: .56 },
+  { y: 1282, spacing: 112, scale: .60 },
+  { y: 1407, spacing: 112, scale: .64 },
 ]);
 // Bố cục 07/12: người nhỏ lại và dồn lên trên để chừa đáy màn hình cho bình
 // luận TikTok; bảng tên và bong bóng chat được phóng ngược lại (CSS zoom) nên
 // chữ luôn hiển thị đúng cỡ, sắc nét.
-const DONOR_ROW = Object.freeze({ y: 1500, spacing: 190, scale: .8, inset: 0 });
+// Hàng VIP khít lại để góc phải dưới làm quán trà đá.
+const DONOR_ROW = Object.freeze({ y: 1538, spacing: 150, scale: .68, inset: 0 });
 export const HALL_LAYOUT = Object.freeze(Array.from({ length: VISIBLE_HALL_CAPACITY }, (_, index) => {
   const front = index < 4, offset = front ? index : index - 4;
   const row = front ? 0 : 1 + Math.floor(offset / GUESTS_PER_ROW);
@@ -72,6 +75,6 @@ export const HALL_LAYOUT = Object.freeze(Array.from({ length: VISIBLE_HALL_CAPAC
   const spec = front ? DONOR_ROW : GUEST_ROWS[row];
   const inset = front ? DONOR_ROW.inset : 0;
   return { rank: index + 1, row, column, side: right ? 'right' : 'left',
-    x: right ? HALL_AISLE.right + inset + column * spec.spacing : HALL_AISLE.left - inset - column * spec.spacing,
+    x: (spec.shift || 0) + (right ? HALL_AISLE.right + inset + column * spec.spacing : HALL_AISLE.left - inset - column * spec.spacing),
     y: spec.y, scale: spec.scale };
 }));

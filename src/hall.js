@@ -23,7 +23,10 @@ export function hallView(leaders, participants, now = 0, startedAt = 0) {
   // regulars keep their seats and a newcomer only borrows one fixed seat.
   const capacity=VISIBLE_HALL_CAPACITY-PINNED_DONORS,pages=Math.max(1,Math.ceil(regulars.length/capacity));
   const page=Math.floor(Math.max(0,now-startedAt)/HALL_ROTATION_MS)%pages;
-  const guestSeats=Array.from({length:capacity},(_,i)=>regulars[page*capacity+i]||null);
+  // Trang cuối không bị vắng: khi đông hơn sức chứa, trang cuối lấy vòng lại
+  // người ở trang đầu để lúc nào phố cũng kín ghế.
+  const wrap=regulars.length>capacity;
+  const guestSeats=Array.from({length:capacity},(_,i)=>(wrap?regulars[(page*capacity+i)%regulars.length]:regulars[page*capacity+i])||null);
   newcomers.forEach((user,i)=>{ guestSeats[NEWCOMER_GUEST_SLOTS[i]]={...user,fresh:true}; });
   const visible=guestSeats.filter(Boolean);
   while (guestSeats.length && !guestSeats[guestSeats.length-1]) guestSeats.pop();

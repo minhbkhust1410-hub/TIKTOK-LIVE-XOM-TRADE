@@ -1,6 +1,6 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.3';
 import { bowPose } from './rituals.js';
-import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.11';
+import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.13';
 
 function hashId(str) {
   let h = 0;
@@ -334,7 +334,7 @@ export function createHall(parent, options = {}) {
       walker.style.opacity = String(Math.min(1, (now - t0) / 260));
       walker.style.transform = `translateX(-50%) translateY(${bob}px) scale(${s}) rotate(${t < 1 ? stride * 2.2 : 0}deg)`;
       // Paint over the rows the walker is in front of, under the ones behind.
-      walker.style.zIndex = String(y > 1510 ? 21 : y > 1354 ? 17 : y > 1207 ? 15 : 13);
+      walker.style.zIndex = String(y > 1538 ? 21 : y > 1407 ? 19 : y > 1282 ? 17 : y > 1163 ? 15 : 13);
       if (t < 1) { requestAnimationFrame(step); return; }
 
       walker.remove();
@@ -694,5 +694,14 @@ export function createHall(parent, options = {}) {
   setMood('idle');
   stageCrowdTalk();
   setInterval(stageCrowdTalk, 6200);
-  return { render, animate, setMood, getComedyCast, setComedyStageState, triggerCrowdComedy, applyEngagementBadges };
+  // Quán trà đá cần biết khách đang ngồi ghế nào để dắt ra quán rồi về.
+  const findSeat = (userId, name) => {
+    const index = slots.findIndex(slot => slot.currentUserId != null && (
+      (userId && String(slot.currentUserId) === String(userId)) ||
+      (name && slot.currentUserData?.name === name)));
+    if (index < 0) return null;
+    const slot = slots[index];
+    return { element: slot.element, occupantEl: slot.occupantEl, layout: HALL_LAYOUT[index], variant: slot.variant };
+  };
+  return { render, animate, setMood, getComedyCast, setComedyStageState, triggerCrowdComedy, applyEngagementBadges, findSeat };
 }

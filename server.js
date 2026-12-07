@@ -11,6 +11,8 @@ import { JsonStore } from './src/store.js';
 import { TikTokSource, parseTikTokSessionLine } from './src/tiktok.js';
 import { listMusic } from './src/music.js';
 import { MusicOrderBook } from './src/music-orders.js';
+import { detectDrink, createTeaStallGate } from './src/tea-stall.js';
+const teaStallGate = createTeaStallGate();
 import { RoomManager, SUPPORTED_SYMBOLS, SUPPORTED_TIMEFRAMES } from './src/rooms.js';
 import { ScoreLedger, ACTIONS as FOREX_ACTIONS } from './src/score.js';
 import { ViralEngine, detectCommentIntent, detectSirenRescueIntent } from './src/viral-engine.js';
@@ -316,6 +318,11 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     }
 
     if (e.kind === 'comment' && e.comment) {
+      // Quán trà đá: bình luận rủ đi uống thì nhân vật ra quán nhận nước.
+      const drink = detectDrink(e.comment);
+      if (drink && teaStallGate(e)) {
+        broadcastAll('tea_order', { userId: e.userId, nickname: e.nickname, avatar: e.avatar, drink });
+      }
       if (commentSide) {
         broadcastTugUpdate(viralEngine.tug.pull(commentSide, 1, {
           userId: e.userId,

@@ -3682,3 +3682,47 @@ body.music-live .hall-person.occupied:not(.acting) .pose-head{animation:pose-dan
 @keyframes pose-tense{from{transform:translateY(3px) scaleY(.94)}to{transform:translateY(4px) scaleY(.92) rotate(-3deg)}}
 #hall[data-mood="celebrate"] .hall-person.occupied:not(.acting) .pose-head{animation:pose-dance-head .5s ease-in-out infinite alternate!important}
 @media (prefers-reduced-motion:reduce){.sprite-cell.split > i{animation:none!important}}
+
+/* ── Quán trà đá cô Ba (07/12 tối): góc phải dưới, chỗ trống khi live.
+   Khách bình luận rủ đi uống → nhân vật ra quán nhận nước (tea-stall.js). */
+.tea-stall{position:absolute;left:864px;top:1442px;width:206px;height:156px;z-index:17;pointer-events:none;font-family:'Segoe UI Variable','Segoe UI',Arial,sans-serif}
+.tea-awning{position:absolute;left:4px;right:4px;top:0;height:34px;border-radius:12px 12px 4px 4px;
+  background:repeating-linear-gradient(90deg,#ef4444 0 18px,#fff7ed 18px 36px);
+  box-shadow:0 6px 12px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.12)}
+.tea-awning::after{content:'';position:absolute;left:0;right:0;bottom:-9px;height:10px;
+  background:radial-gradient(circle at 9px 0,#ef4444 8px,transparent 8.5px) 0 0/36px 10px,radial-gradient(circle at 27px 0,#fff7ed 8px,transparent 8.5px) 0 0/36px 10px}
+.tea-sign{position:absolute;left:50%;top:5px;transform:translateX(-50%);white-space:nowrap;padding:3px 10px;border-radius:999px;
+  background:linear-gradient(150deg,rgba(40,48,70,.92),rgba(8,11,20,.94));border:1px solid rgba(255,255,255,.35);
+  color:#fde68a;font:800 13px/1.1 inherit;letter-spacing:.3px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.tea-seller{position:absolute;left:18px;top:40px;width:64px;height:64px;text-align:center}
+.tea-seller-face{display:block;font-size:50px;line-height:64px;animation:tea-seller-idle 2.4s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+@keyframes tea-seller-idle{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}
+.tea-stall.serving .tea-seller-face{animation:tea-seller-serve .35s ease-in-out 2 alternate}
+@keyframes tea-seller-serve{from{transform:translateX(0) rotate(0)}to{transform:translateX(10px) rotate(12deg) scale(1.08)}}
+.tea-seller-bubble,.tea-walker-bubble{position:absolute;bottom:100%;left:50%;transform:translate(-50%,6px) scale(.8);opacity:0;white-space:nowrap;
+  padding:4px 10px;border-radius:14px;background:#fff8df;color:#4a250d;border:1.5px solid #fde68a;font:800 13px/1.2 'Segoe UI',Arial,sans-serif;
+  box-shadow:0 4px 10px rgba(0,0,0,.45);transition:opacity .25s ease,transform .3s cubic-bezier(.2,1.4,.4,1)}
+.tea-seller-bubble.show,.tea-walker-bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.tea-counter{position:absolute;left:8px;right:8px;top:96px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:space-around;
+  background:linear-gradient(180deg,#a16207,#713f12);border-top:3px solid #ca8a04;box-shadow:0 6px 10px rgba(0,0,0,.4)}
+.tea-counter span{font-size:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.tea-stools{position:absolute;left:118px;top:58px;display:flex;gap:10px}
+.tea-stools i{display:block;width:26px;height:30px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#f87171,#b91c1c);
+  clip-path:polygon(0 0,100% 0,88% 100%,72% 100%,70% 40%,30% 40%,28% 100%,12% 100%)}
+.tea-menu{position:absolute;left:0;right:0;top:132px;text-align:center;white-space:nowrap;color:#fff;font:700 11px/1.2 'Segoe UI',Arial,sans-serif;text-shadow:0 1px 3px #000}
+.tea-menu b{color:#fde68a}
+.tea-fly{position:absolute;left:52px;top:52px;font-size:26px;z-index:3;animation:tea-fly .7s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes tea-fly{0%{transform:translate(0,0) scale(.6)}50%{transform:translate(10px,-34px) scale(1.15)}100%{transform:translate(-10px,58px) scale(1)}}
+/* Khách đang ra quán: ghế để trống, bảng tên vẫn giữ */
+#hall .hall-person.away-for-tea .seat-occupant{opacity:0;transition:opacity .3s}
+.tea-walker{position:absolute;height:0;width:80px;pointer-events:none}
+.tea-walker .seat-occupant{position:relative}
+.tea-walker-name{position:absolute;left:50%;top:6px;transform:translateX(-50%);zoom:calc(1 / var(--seat-scale,1));white-space:nowrap;
+  padding:2px 9px;border-radius:999px;background:linear-gradient(160deg,rgba(32,38,58,.94),rgba(10,12,22,.96));border:1px solid rgba(253,224,71,.7);
+  color:#fff;font:800 13px/1.2 'Segoe UI',Arial,sans-serif}
+.tea-walker-bubble{bottom:auto;top:-190px;zoom:calc(1 / var(--seat-scale,1))}
+/* Ô YouTube dời xuống dưới quán trà đá */
+.yt-show-box{top:1606px!important}
+.tea-walker-name{top:-168px}
+.tea-walker-bubble{top:-212px}
+.tea-stall{left:878px;width:196px}
