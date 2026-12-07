@@ -1,6 +1,6 @@
 # Bàn giao cho AI tiếp quản (cập nhật 07/12/2026)
 
-Đọc file này trước, sau đó đọc `C:\Users\ADMIN\Desktop\Calude\THU-KY.md`. THU-KY.md ghi nhật ký từng việc theo giờ Việt Nam.
+Đọc `C:\Users\ADMIN\Desktop\Calude\THU-KY.md` trước: mục 0 có câu mở đầu, mục 2 quy định, mục 4 gu của anh, mục 5 việc còn dở. Sau đó đọc file này để biết chi tiết kỹ thuật. THU-KY.md ghi nhật ký từng việc theo giờ Việt Nam.
 
 ## Dự án là gì
 
