@@ -1,6 +1,6 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { bowPose } from './rituals.js';
-import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.5';
+import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.7';
 
 function hashId(str) {
   let h = 0;
@@ -254,6 +254,7 @@ export function createHall(parent) {
           const isSuperVip = donor && user.coins >= 500;
           slot.element.className = `hall-person occupied${withWalk ? ' just-seated' : ''}${user.pinned || index < 4 || isSuperVip ? ' vip front-row' : ''}${isSuperVip ? ' super-vip' : ''}${!donor ? ' participant' : ''}${SPIRITUAL_VARIANT_BY_SEAT[index] != null ? ' spiritual-trader' : ''}${specialVariantClass(slot.variant)}${personalityClasses(index)}`;
           slot.element.setAttribute('aria-label', `${donor ? `Hạng ${user.rank}` : `Ghế trade ${index + 1}`}: ${user.name}${donor ? `, ${user.coins} xu` : ', đang gồng lệnh'}`);
+          applySeatBadgeVisual(slot, user);
         };
 
         if (isInitialBoot) {
@@ -282,6 +283,7 @@ export function createHall(parent) {
         slot.nameEl.title = `${user.name} · ${donor ? `${user.coins.toLocaleString('vi-VN')} xu` : 'Đang gồng lệnh'}`;
         const hasJustSeated = slot.element.classList.contains('just-seated');
         slot.element.className = `hall-person occupied${hasJustSeated ? ' just-seated' : ''}${user.pinned || index < 4 ? ' vip front-row' : ''}${!donor ? ' participant' : ''}${SPIRITUAL_VARIANT_BY_SEAT[index] != null ? ' spiritual-trader' : ''}${specialVariantClass(slot.variant)}${personalityClasses(index)}`;
+        applySeatBadgeVisual(slot, user);
       }
     });
 
@@ -323,8 +325,115 @@ export function createHall(parent) {
     render({ seats: [] });
   } catch {}
 
+  let crowdComedyTimers = [];
+  const clearCrowdComedy = () => {
+    crowdComedyTimers.forEach(t => clearTimeout(t));
+    crowdComedyTimers = [];
+    slots.forEach(slot => {
+      slot.element.classList.remove('crowd-wave-active');
+    });
+  };
+
+  /**
+   * Pick up to `count` seated characters for the upper comedy stage,
+   * prioritizing real TikTok viewers mixed with meme traders.
+   */
+  const getComedyCast = (count = 3) => {
+    const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
+    const occupied = slots
+      .map((slot, seatIndex) => ({ slot, seatIndex }))
+      .filter(({ slot }) => slot.currentUserId != null);
+    const real = shuffle(occupied.filter(({ slot }) => !slot.currentUserData?.isAmbient));
+    const ambient = shuffle(occupied.filter(({ slot }) => slot.currentUserData?.isAmbient));
+    const picked = [...real, ...ambient].slice(0, count).map(({ slot, seatIndex }) => ({
+      seatIndex,
+      rank: seatIndex + 1,
+      name: slot.currentUserData?.name || `Trader #${seatIndex + 1}`,
+      avatar: slot.currentUserData?.avatar || '',
+      variant: slot.variant ?? 0,
+      coins: slot.currentUserData?.coins || 0,
+      isAmbient: Boolean(slot.currentUserData?.isAmbient)
+    }));
+    const fallbacks = [
+      { seatIndex: -1, rank: 22, name: 'Ẩn Sĩ Trader', avatar: '', variant: 12, coins: 0, isAmbient: true },
+      { seatIndex: -1, rank: 26, name: 'Gà Cầu Nến', avatar: '', variant: 15, coins: 0, isAmbient: true },
+      { seatIndex: -1, rank: 19, name: 'Bác Ba Phi', avatar: '', variant: 13, coins: 0, isAmbient: true }
+    ];
+    while (picked.length < count) {
+      picked.push(fallbacks[picked.length % fallbacks.length]);
+    }
+    return picked;
+  };
+
+  const setComedyStageState = (castIndices = [], active = false) => {
+    const activeSet = new Set(castIndices.filter(i => Number.isInteger(i) && i >= 0));
+    slots.forEach((slot, idx) => {
+      const onStage = active && activeSet.has(idx) && slot.currentUserId != null;
+      slot.element.classList.toggle('on-comedy-stage', onStage);
+      if (slot.vacantEl) {
+        slot.vacantEl.textContent = onStage ? '🎭 LÊN SÂN KHẤU' : '';
+        slot.vacantEl.hidden = !onStage;
+      }
+    });
+  };
+
+  /**
+   * Trigger a staggered upward chain-reaction wave from seated spectators below.
+   */
+  const triggerCrowdComedy = (lines = []) => {
+    clearCrowdComedy();
+    const spectators = slots
+      .map((slot, idx) => ({ slot, idx }))
+      .filter(({ slot }) => slot.currentUserId != null && !slot.element.classList.contains('on-comedy-stage'))
+      .sort((a, b) => b.slot.row - a.slot.row || (Math.random() - 0.5))
+      .slice(0, 6);
+    const icons = ['🤣', '👏', '🙋', '🍿', '🔥', '😂'];
+    spectators.forEach(({ slot }, order) => {
+      const line = lines[order % Math.max(1, lines.length)] || CROWD_LINES[order % CROWD_LINES.length];
+      const tStart = setTimeout(() => {
+        if (slot.currentUserId == null) return;
+        slot.speechEl.textContent = line;
+        slot.gestureEl.textContent = icons[order % icons.length];
+        slot.element.classList.add('talking', 'gesturing', 'action-fomo', 'rise-spot', 'crowd-wave-active');
+      }, order * 380);
+      const tEnd = setTimeout(() => {
+        slot.element.classList.remove('talking', 'gesturing', 'action-fomo', 'rise-spot', 'crowd-wave-active');
+        slot.speechEl.textContent = '';
+        slot.gestureEl.textContent = '';
+      }, order * 380 + 4200);
+      crowdComedyTimers.push(tStart, tEnd);
+    });
+  };
+
+  let stagedBadges = {};
+  const applySeatBadgeVisual = (slot, user) => {
+    if (!slot || !user) return;
+    const badge = stagedBadges[user.id] || stagedBadges[user.name];
+    const hasCrown = (badge?.streak || 0) >= 3;
+    const hasStar = Boolean(badge?.freeTitle);
+    slot.element.classList.toggle('free-crown-trader', hasCrown);
+    slot.element.classList.toggle('free-star-trader', hasStar && !hasCrown);
+    if (badge?.freeTitle) {
+      slot.element.dataset.freeTitle = badge.freeTitle;
+      if ((user.coins || 0) <= 0) {
+        slot.rankEl.textContent = badge.streak >= 3 ? '👑' : badge.streak >= 2 ? `🔥${badge.streak}` : '💛';
+      }
+    } else {
+      delete slot.element.dataset.freeTitle;
+    }
+  };
+
+  const applyEngagementBadges = (badgesMap = {}) => {
+    stagedBadges = badgesMap || {};
+    slots.forEach(slot => {
+      if (slot.currentUserId != null && slot.currentUserData) {
+        applySeatBadgeVisual(slot, slot.currentUserData);
+      }
+    });
+  };
+
   setMood('idle');
   stageCrowdTalk();
   setInterval(stageCrowdTalk, 6200);
-  return { render, animate, setMood };
+  return { render, animate, setMood, getComedyCast, setComedyStageState, triggerCrowdComedy, applyEngagementBadges };
 }

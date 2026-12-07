@@ -6,9 +6,8 @@
   <title>Đu Chart Online · Màn hình LIVE Stream</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/overlay.css?v=hang-rong-v4.3">
-  <link rel="stylesheet" href="/overlay-v2.css?v=hang-rong-v5.11">
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-  <script type="module" src="/js/overlay.js?v=hang-rong-v8.3"></script>
+  <link rel="stylesheet" href="/overlay-v2.css?v=hang-rong-v5.17">
+  <script type="module" src="/js/overlay.js?v=hang-rong-v8.12"></script>
 </head>
 <body data-scene-version="wooden-temple-v2">
 <div id="viewport">
@@ -202,10 +201,65 @@
       </div>
     </div>
     <div id="tv_chart_container" class="forex-tv-frame"></div>
-    <div id="tvBrandMask" class="tv-brand-cover" title="Xóm Trade · Đu Chart Live" aria-hidden="true">
+    <div id="tvBrandMask" class="tv-brand-cover" hidden title="Xóm Trade · Đu Chart Live" aria-hidden="true">
       <span class="tv-brand-cover-icon">🪙</span>
       <span class="tv-brand-cover-text">XÓM TRADE</span>
     </div>
+  </div>
+
+  <!-- Sân Khấu Tiểu Phẩm Lớn (Tạm ẩn khung chart, kéo nhân vật bên dưới lên diễn & khán giả vote 1/2) -->
+  <section id="comedyTheaterStage" class="comedy-theater-stage" hidden aria-label="Sân khấu tiểu phẩm hài Xóm Trade">
+    <div class="theater-marquee">
+      <span class="theater-pill">🎭 SÂN KHẤU XÓM TRADE · CẢ XÓM NHẬP VAI</span>
+      <strong class="theater-title" id="theaterTitle">PHIÊN XỬ HÀI HƯỚC</strong>
+      <span class="theater-countdown" id="theaterCountdown">⏱ Chart mở lại sau 18s</span>
+    </div>
+    <div class="theater-backdrop">
+      <div class="theater-spotlight left"></div>
+      <div class="theater-spotlight center"></div>
+      <div class="theater-spotlight right"></div>
+      <div class="theater-cast-row" id="theaterCastRow"></div>
+    </div>
+    <div class="theater-vote-bar" id="theaterVoteBar">
+      <div class="theater-vote-side left">
+        <span class="vote-key">Gõ <b>1</b></span>
+        <span class="vote-label" id="theaterVoteLeftLabel">Phe Bênh</span>
+        <strong class="vote-num" id="theaterVoteLeftCount">0</strong>
+      </div>
+      <div class="theater-vote-track">
+        <div class="theater-vote-fill-left" id="theaterVoteFillLeft" style="width:50%"></div>
+      </div>
+      <div class="theater-vote-side right">
+        <strong class="vote-num" id="theaterVoteRightCount">0</strong>
+        <span class="vote-label" id="theaterVoteRightLabel">Phe Cà Khịa</span>
+        <span class="vote-key">Gõ <b>2</b></span>
+      </div>
+    </div>
+    <div class="theater-dialogue-strip" id="theaterDialogueStrip">Cả Xóm Trade đang lên sân khấu...</div>
+  </section>
+
+  <!-- Compact FOMO Hook Bar: Kèo Phán Nến 3p · Mốc Tim Cộng Đồng · Đếm Ngược Sân Khấu -->
+  <section id="fomoHookStrip" class="fomo-hook-strip" aria-label="Tiến độ sự kiện Xóm Trade">
+    <div class="fomo-chip duel" id="fomoDuelChip">
+      <span class="fomo-tag">🕯️ KÈO NẾN M3</span>
+      <span class="fomo-duel-votes" id="fomoDuelVotes">🟢0 vs 🔴0</span>
+      <span class="fomo-duel-ref" id="fomoDuelRef">Mốc — · Chat XANH/ĐỎ</span>
+      <b class="fomo-timer" id="fomoDuelTimer">03:00</b>
+    </div>
+    <div class="fomo-chip hearts" id="fomoHeartsChip">
+      <span class="fomo-heart-text" id="fomoHeartText">💖 Còn 100 tim nổ pháo</span>
+      <span class="fomo-heart-track"><span class="fomo-heart-fill" id="fomoHeartFill" style="width:0%"></span></span>
+    </div>
+    <div class="fomo-chip comedy" id="fomoComedyChip">
+      <span id="fomoComedyText">🎭 Sân khấu: ~12:00</span>
+    </div>
+  </section>
+
+  <!-- Bảng Phong Thần 4s (Vinh danh Kèo Nến & Bùng nổ Mốc Tim Cộng Đồng) -->
+  <div id="hallOfFameToast" class="hall-of-fame-toast" hidden aria-live="polite">
+    <div class="hof-header" id="hofHeader">🏆 BẢNG PHONG THẦN KÈO NẾN</div>
+    <div class="hof-sub" id="hofSub">Tổng kết cây nến M3</div>
+    <div class="hof-cards" id="hofCards"></div>
   </div>
 
   <!-- Bull vs Bear Tug of War Arena (Sân Khấu Kéo Co Ngay Dưới Màn Bạc) -->

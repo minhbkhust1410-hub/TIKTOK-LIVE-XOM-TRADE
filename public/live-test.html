@@ -143,7 +143,7 @@
       <!-- Live Stream Iframe Container -->
       <div class="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-3 bg-[radial-gradient(#1e1109_1px,transparent_1px)] [background-size:16px_16px]">
         <div class="relative h-full max-h-[960px] aspect-[9/16] rounded-2xl overflow-hidden border-2 border-[#dfbd74] shadow-[0_0_40px_rgba(0,0,0,0.95)] bg-black corner-bracket-box">
-          <iframe id="liveOverlayFrame" src="/overlay" class="w-full h-full border-0 block" allow="autoplay"></iframe>
+          <iframe id="liveOverlayFrame" src="/overlay?v=hang-rong-v8.12" class="w-full h-full border-0 block" allow="autoplay"></iframe>
           <!-- Floating audio helper -->
           <div class="absolute bottom-2 left-2 z-40 bg-black/75 backdrop-blur px-2 py-1 rounded text-[10px] text-amber-300 border border-amber-500/30">
             🔔 Click vào màn hình để mở khóa âm thanh & nhạc phố thị
@@ -625,9 +625,9 @@
           <!-- Nhóm 1: Tiểu phẩm hài phố thị Xóm Trade -->
           <div class="mb-3">
             <span class="text-[10px] text-amber-300/80 font-bold block mb-1.5 tracking-wider uppercase">
-              🎬 1. KÍCH HOẠT TIỂU PHẨM HÀI (SLAPSTICK COMEDY + ÂM THANH SỐNG ĐỘNG):
+              🎬 1. TIỂU PHẨM SÂN KHẤU LỚN (>10P TỰ ĐỘNG, TẠM TẮT CHART 18S):
             </span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <button id="btnTriggerComedyWife" class="bg-gradient-to-r from-red-900 to-rose-900 hover:from-red-800 hover:to-rose-800 text-white font-bold py-2 px-2 rounded-lg text-left shadow btn-press transition text-xs border border-red-500/60 flex flex-col gap-0.5">
                 <span class="flex items-center gap-1 text-red-200"><span>🧹</span> Vợ Đuổi Chồng</span>
                 <span class="text-[9px] text-red-300/70 font-normal truncate">Trade thua x100 ra đê...</span>
@@ -647,6 +647,16 @@
                 <span class="flex items-center gap-1 text-cyan-200"><span>🔌</span> Rút Phích Modem</span>
                 <span class="text-[9px] text-cyan-300/70 font-normal truncate">Stop-loss tối thượng...</span>
               </button>
+
+              <button id="btnTriggerComedyCourt" class="bg-gradient-to-r from-purple-950 to-indigo-900 hover:from-purple-900 hover:to-indigo-800 text-white font-bold py-2 px-2 rounded-lg text-left shadow btn-press transition text-xs border border-purple-500/60 flex flex-col gap-0.5">
+                <span class="flex items-center gap-1 text-purple-200"><span>⚖️</span> Xét Xử Xóa SL</span>
+                <span class="text-[9px] text-purple-300/70 font-normal truncate">Bao Công xử tội kéo SL...</span>
+              </button>
+
+              <button id="btnTriggerComedyAudit" class="bg-gradient-to-r from-emerald-950 to-teal-900 hover:from-emerald-900 hover:to-teal-800 text-white font-bold py-2 px-2 rounded-lg text-left shadow btn-press transition text-xs border border-emerald-500/60 flex flex-col gap-0.5">
+                <span class="flex items-center gap-1 text-emerald-200"><span>🔍</span> Sao Kê Kèo Mõm</span>
+                <span class="text-[9px] text-emerald-300/70 font-normal truncate">Ông Bụt kiểm toán ví demo...</span>
+              </button>
             </div>
           </div>
 
@@ -662,6 +672,31 @@
               </span>
               <span id="butContactTag" class="text-[10px] bg-stone-950/80 text-yellow-200 px-2 py-0.5 rounded font-mono">Ở phần Bio</span>
             </button>
+          </div>
+
+          <!-- Nhóm 1C: Giữ Chân Người Xem (Kèo Phán Nến M3 · Phản Ứng Giá Vàng · Bùng Nổ Tim) -->
+          <div class="mb-3 space-y-1.5">
+            <span class="text-[10px] text-sky-300/90 font-bold block tracking-wider uppercase">
+              🔥 1C. TƯƠNG TÁC GIỮ CHÂN NGƯỜI XEM (KÈO NẾN M3 · GIÁ THẬT · MỐC TIM):
+            </span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button id="btnTestDuelSettle" class="bg-stone-900 hover:bg-stone-800 text-amber-200 border border-amber-500/60 font-bold py-2 px-2 rounded-lg text-left text-xs btn-press">
+                <span class="block">🏆 Chốt Kèo Nến</span>
+                <span class="text-[9px] text-stone-400 font-normal">Bảng Phong Thần 4s</span>
+              </button>
+              <button id="btnTestPulseUp" class="bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-500/60 font-bold py-2 px-2 rounded-lg text-left text-xs btn-press">
+                <span class="block">🚀 Vàng Phi Mạnh</span>
+                <span class="text-[9px] text-emerald-300/70 font-normal">Cún & cả xóm hú hét</span>
+              </button>
+              <button id="btnTestPulseDrop" class="bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-500/60 font-bold py-2 px-2 rounded-lg text-left text-xs btn-press">
+                <span class="block">📉 Vàng Tụt Mạnh</span>
+                <span class="text-[9px] text-rose-300/70 font-normal">Báo động rút modem!</span>
+              </button>
+              <button id="btnTestHeartBurst" class="bg-pink-950 hover:bg-pink-900 text-pink-200 border border-pink-500/60 font-bold py-2 px-2 rounded-lg text-left text-xs btn-press">
+                <span class="block">💖 Nổ Mốc 100 Tim</span>
+                <span class="text-[9px] text-pink-300/70 font-normal">Cả xóm tung pháo hoa</span>
+              </button>
+            </div>
           </div>
 
           <!-- Nhóm 2: Huấn thị nghiêm túc hài từ các huyền thoại -->
@@ -1838,40 +1873,39 @@
 
     // --- 4C. TIỂU PHẨM HÀI XÓM TRADE & TUYÊN BỐ HUYỀN THOẠI CONTROLLER ---
     const triggerComedy = async (scenario, label) => {
-      showToast(`🎬 Kích hoạt: ${label}`, '🧹', 'gold');
-      if (cockpitVoice) {
-        cockpitVoice.unlock();
-        if (scenario === 'wife_chase') {
-          cockpitVoice.speakComedyDialogue('Ông xách ngay cái vali ra khỏi nhà cho tôi! Đã dặn đặt stop loss ở cản cứng rồi mà còn cố gồng lỗ x100!', { voiceMode: 'female' });
-        } else if (scenario === 'chicken_dog') {
-          cockpitVoice.speakComedyDialogue('Nến đỏ rơi thẳng đứng cọc cạch cọc cạch, gà bay chó sủa chạy tán loạn cả làng cả xóm!', { voiceMode: 'female' });
-        } else if (scenario === 'tea_debt') {
-          cockpitVoice.speakComedyDialogue('Bác ơi, 3 ấm trà đá với 2 bao thuốc lào gồng lỗ từ hôm qua tới giờ chưa thanh toán đâu đấy nhé!', { voiceMode: 'female' });
-        } else if (scenario === 'modem_rescue') {
-          cockpitVoice.speakComedyDialogue('Bác hàng xóm ơi cứu mạng, rút giùm cháu cái phích modem để cá mập khỏi quét stop loss!', { voiceMode: 'male' });
-        }
+      showToast(`🎬 Sân khấu 18s: ${label}`, '🎭', 'gold');
+      if (cockpitVoice) cockpitVoice.unlock();
+      const res = await apiCall('/api/viral/comedy/trigger', 'POST', { scenario, grandStage: true, hideChartMs: 18500 });
+      if (!res?.ok) {
+        try {
+          const liveFrame = document.getElementById('liveOverlayFrame');
+          liveFrame?.contentWindow?.postMessage({
+            type: 'trigger-street-comedy',
+            scenario,
+            grandStage: true,
+            hideChartMs: 18500
+          }, '*');
+        } catch (e) {}
       }
-      try {
-        const liveFrame = document.getElementById('liveOverlayFrame');
-        liveFrame?.contentWindow?.postMessage({
-          type: 'trigger-street-comedy',
-          scenario
-        }, '*');
-      } catch (e) {}
-      await apiCall('/api/viral/comedy/trigger', 'POST', { scenario });
     };
 
     document.getElementById('btnTriggerComedyWife')?.addEventListener('click', () => {
-      triggerComedy('wife_chase', 'Vợ Đuổi Chồng Trade Thua');
+      triggerComedy('wife_chase', 'Phiên Xử Nhồi Lệnh x100');
     });
     document.getElementById('btnTriggerComedyChicken')?.addEventListener('click', () => {
-      triggerComedy('chicken_dog', 'Gà Chó Bay Cục Tác');
+      triggerComedy('chicken_dog', 'Đại Náo Đàn Gà Cầu Nến');
     });
     document.getElementById('btnTriggerComedyTea')?.addEventListener('click', () => {
-      triggerComedy('tea_debt', 'Quán Nước Đòi Nợ');
+      triggerComedy('tea_debt', 'Phiên Tòa Sạp Trà Đá 15K');
     });
     document.getElementById('btnTriggerComedyModem')?.addEventListener('click', () => {
-      triggerComedy('modem_rescue', 'Rút Phích Modem Wi-Fi');
+      triggerComedy('modem_rescue', 'Biệt Đội Rút Phích Wi-Fi');
+    });
+    document.getElementById('btnTriggerComedyCourt')?.addEventListener('click', () => {
+      triggerComedy('court_sl', 'Xét Xử Tội Bỏ Stop-Loss');
+    });
+    document.getElementById('btnTriggerComedyAudit')?.addEventListener('click', () => {
+      triggerComedy('teahouse_audit', 'Sao Kê Kèo Mõm Xóm Trade');
     });
 
     document.getElementById('btnTriggerBut')?.addEventListener('click', async () => {
@@ -1888,6 +1922,24 @@
           cockpitVoice.speakBut(res.speechText || res.text);
         }
       }
+    });
+
+    document.getElementById('btnTestDuelSettle')?.addEventListener('click', async () => {
+      const outcome = Math.random() < 0.5 ? 'green' : 'red';
+      const r = await apiCall('/api/engagement/duel/settle', 'POST', { forceOutcome: outcome });
+      if (r?.ok) showToast(`🏆 Chốt Kèo Nến #${r.result?.roundNumber}: ${outcome.toUpperCase()}`, '🏆', 'gold');
+    });
+    document.getElementById('btnTestPulseUp')?.addEventListener('click', async () => {
+      const r = await apiCall('/api/engagement/pulse/trigger', 'POST', { kind: 'spike-up' });
+      if (r?.ok) showToast('🚀 Đã bật phản ứng Vàng tăng mạnh!', '🚀', 'green');
+    });
+    document.getElementById('btnTestPulseDrop')?.addEventListener('click', async () => {
+      const r = await apiCall('/api/engagement/pulse/trigger', 'POST', { kind: 'drop-down' });
+      if (r?.ok) showToast('📉 Đã bật phản ứng Vàng tụt mạnh!', '📉', 'red');
+    });
+    document.getElementById('btnTestHeartBurst')?.addEventListener('click', async () => {
+      const r = await apiCall('/api/engagement/hearts/burst', 'POST', {});
+      if (r?.ok) showToast(`💖 Bùng nổ mốc ${r.milestone?.milestone || 100} tim cả xóm!`, '💖', 'gold');
     });
 
     const proclaimLegend = async (author, title, quote, badge, label) => {

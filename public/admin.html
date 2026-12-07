@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đu Chart Online · Phòng Điều Khiển Streamer</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/admin.css?v=wooden-v2.9"><script type="module" src="/js/admin.js?v=wooden-v3.1"></script></head>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đu Chart Online · Phòng Điều Khiển Streamer</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/admin.css?v=wooden-v2.9"><script type="module" src="/js/admin.js?v=wooden-v3.5"></script></head>
 <body>
 <header class="top"><a class="brand" href="/admin"><span class="brand-mark">🕯️</span><span>Đu Chart Online<span class="brand-sub">TIKTOK LIVE STREAM / THEANH</span></span></a><span class="local">LOCAL · <span id="serverState">Đang kết nối…</span></span></header>
 <div class="shell"><nav aria-label="Điều hướng"><button data-tab="operate" class="selected">Vận hành</button><button data-tab="rules">Luật tương tác</button><button data-tab="settings">Thiết lập & chạy thử</button><p class="nav-note">Chạy trên máy của bạn.<br>OBS phát hình và tiếng.<br>Tool xử lý tương tác.</p></nav>
@@ -32,7 +32,7 @@
 </div>
 </section>
 <section class="panel"><div class="panel-heading"><h2>Màn hình phát</h2><span class="tag" id="rendererStatus">Chưa mở</span></div><label>URL cho OBS Browser Source<div class="row"><input id="overlayUrl" readonly class="grow"><button id="copyUrl">Sao chép</button></div></label><div class="row wrap" style="gap:8px;align-items:center"><a href="/overlay" target="_blank" rel="noopener" class="button">Mở màn hình phát</a><a href="/live-test" target="_blank" rel="noopener" class="button primary" style="background:#b45309;color:#fff;border-color:#dfbd74;font-weight:bold">🖥️ Mở Phòng Test 1 Cửa Sổ (Admin + Khách Xem)</a><span class="muted small">1080 × 1920 · 30 FPS · <span id="audioStatus">Mở “Bật tiếng” trong màn hình phát</span></span></div></section>
-<section class="panel"><div class="panel-heading"><h2>Bảng Nến Stream (TradingView Chart)</h2><span class="tag good" id="activeChartTag">Vàng (XAU/USD) 15M</span></div><p class="small muted">Chọn cặp tiền và khung thời gian hiển thị trực tiếp trên màn hình OBS Live Stream:</p><div class="row wrap" style="gap:8px;margin-bottom:10px"><button type="button" class="chart-select-btn primary" data-symbol="FX:EURUSD">EUR/USD</button><button type="button" class="chart-select-btn" data-symbol="FX:GBPUSD">GBP/USD</button><button type="button" class="chart-select-btn" data-symbol="FX:USDJPY">USD/JPY</button><button type="button" class="chart-select-btn" data-symbol="OANDA:XAUUSD" style="color:#f3d28a;font-weight:bold">🌟 Vàng (XAU/USD)</button></div><div class="row wrap" style="gap:6px"><span class="small muted" style="align-self:center">Khung nến:</span><button type="button" class="tf-select-btn" data-tf="1">1M</button><button type="button" class="tf-select-btn" data-tf="5">5M</button><button type="button" class="tf-select-btn primary" data-tf="15">15M</button><button type="button" class="tf-select-btn" data-tf="60">1H</button><button type="button" class="tf-select-btn" data-tf="240">4H</button><button type="button" class="tf-select-btn" data-tf="D">1D</button></div></section>
+<section class="panel"><div class="panel-heading"><h2>Bảng Nến Stream (MT5 Canvas)</h2><span class="tag good" id="activeChartTag">Vàng (XAU/USD) 15M</span></div><p class="small muted">Chọn cặp tiền, khung thời gian và giao diện chart hiển thị trực tiếp trên màn hình OBS Live Stream:</p><div class="row wrap" style="gap:8px;margin-bottom:10px"><button type="button" class="chart-select-btn primary" data-symbol="FX:EURUSD">EUR/USD</button><button type="button" class="chart-select-btn" data-symbol="FX:GBPUSD">GBP/USD</button><button type="button" class="chart-select-btn" data-symbol="FX:USDJPY">USD/JPY</button><button type="button" class="chart-select-btn" data-symbol="OANDA:XAUUSD" style="color:#f3d28a;font-weight:bold">🌟 Vàng (XAU/USD)</button></div><div class="row wrap" style="gap:6px;margin-bottom:10px"><span class="small muted" style="align-self:center">Khung nến:</span><button type="button" class="tf-select-btn" data-tf="1">1M</button><button type="button" class="tf-select-btn" data-tf="5">5M</button><button type="button" class="tf-select-btn primary" data-tf="15">15M</button><button type="button" class="tf-select-btn" data-tf="60">1H</button><button type="button" class="tf-select-btn" data-tf="240">4H</button><button type="button" class="tf-select-btn" data-tf="D">1D</button></div><div class="row wrap" style="gap:6px"><span class="small muted" style="align-self:center">Kiểu chart:</span><button type="button" class="chart-mode-btn primary" data-chart-mode="mt5-dark">📊 MT5 Tối (Modern)</button><button type="button" class="chart-mode-btn" data-chart-mode="mt5-classic">🟩 MT5 Đen Cổ Điển</button><button type="button" class="chart-mode-btn" data-chart-mode="obs-transparent">🪟 OBS Trong suốt</button><button type="button" class="chart-mode-btn" data-chart-mode="tradingview">TradingView (Cũ)</button></div></section>
 
 <!-- Panel Vận Hành Viral V2 -->
 <section class="panel viral-panel">
@@ -80,8 +80,9 @@
 
   <!-- Tug of War Control Area -->
   <div class="admin-viral-subpanel">
-    <div class="row wrap" style="justify-content:space-between;margin:0 0 8px">
+    <div class="row wrap" style="justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px">
       <strong style="color:#f3d28a;font-size:15px">⚔️ Đấu Trường Kéo Co (Tug of War)</strong>
+      <label class="check" style="margin:0;cursor:pointer"><input id="tugVisible" type="checkbox" checked> Hiện khung đấu trên màn hình</label>
       <span class="small muted" id="adminTugMeta">Thời gian: <b id="adminTugTime" style="color:#f3d28a">90s</b> · Vị trí bùa: <b id="adminRopePos" style="color:#fff">0%</b></span>
     </div>
 
@@ -144,20 +145,27 @@
   </div>
 
   <div class="admin-viral-subpanel">
-    <strong style="color:#f3d28a;font-size:15px;display:block;margin-bottom:8px">🎬 Tiểu Phẩm Hài Xóm Trade</strong>
+    <strong style="color:#f3d28a;font-size:15px;display:block;margin-bottom:8px">🎬 Tiểu Phẩm Sân Khấu Lớn · Cả Xóm Nhập Vai (>10p, tắt chart 18s)</strong>
     <div class="row wrap" style="gap:8px;margin-bottom:6px">
       <select id="adminComedyScenario" class="grow" style="max-width:360px">
-        <option value="">Ngẫu nhiên · Cả xóm vào vai</option>
-        <option value="wife_chase">Vợ Sư Tử rượt Chồng Gồng Lỗ</option>
-        <option value="chicken_dog">Chó Vàng đu đỉnh rượt Đàn Gà cháy lệnh</option>
-        <option value="tea_debt">Bà chủ quán nước đòi nợ Thánh All-in</option>
-        <option value="modem_rescue">Kỹ thuật viên rút dây cứu Trader cào phím</option>
+        <option value="">Ngẫu nhiên · Bốc nhân vật từ ghế lên sân</option>
+        <option value="wife_chase">Phiên xử tội nhồi lệnh x100 (Vợ vs Chồng)</option>
+        <option value="tea_debt">Phiên tòa sạp trà đá 15k (Bà Bảy vs All-in)</option>
+        <option value="court_sl">Xét xử tội xóa Stop-Loss (Bao Công Xóm Trade)</option>
+        <option value="teahouse_audit">Sao kê kèo mõm (Ông Bụt Kiểm Toán)</option>
+        <option value="chicken_dog">Đại náo đàn gà cầu nến</option>
+        <option value="modem_rescue">Biệt đội rút phích Wi-Fi cứu ví</option>
       </select>
-      <button type="button" class="btn-bear" id="btnAdminComedy">🎬 Diễn tiểu phẩm (6s)</button>
+      <button type="button" class="btn-bear" id="btnAdminComedy">🎬 Diễn tiểu phẩm sân khấu (18s)</button>
       <button type="button" id="btnAdminLegend">🏛️ Mời huyền thoại trader phát biểu</button>
       <button type="button" class="primary" id="btnAdminBut">🧙 Gọi Ông Bụt Hoàn Phí</button>
     </div>
-    <p class="small muted" id="adminButFeedback">Tiểu phẩm có hoạt cảnh, hiệu ứng và lời thoại TTS khi màn hình phát đã bật tiếng.</p>
+    <div class="row wrap" style="gap:8px;margin-top:6px">
+      <button type="button" id="btnAdminSettleDuel">🏆 Chốt Kèo Phán Nến M3 (Bảng Phong Thần)</button>
+      <button type="button" id="btnAdminPulseSpike">🚀 Thử Vàng Tăng Mạnh (Đám đông phản ứng)</button>
+      <button type="button" id="btnAdminHeartsBurst">💖 Thử Nổ Mốc 100 Tim Cộng Đồng</button>
+    </div>
+    <p class="small muted" id="adminButFeedback">Tự động chạy ngẫu nhiên 10–15 phút/lần: tạm tắt chart 18s, bốc 3 nhân vật ở ghế bên dưới lên sân khấu đối thoại & cho khán giả chat 1 hoặc 2 để vote phe thắng.</p>
   </div>
 </section>
 

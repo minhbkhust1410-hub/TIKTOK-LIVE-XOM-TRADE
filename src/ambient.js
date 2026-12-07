@@ -64,7 +64,7 @@ export class AmbientEngine {
       tug: now + 3000,
       tugPull: now + 6500,
       news: now + 11000,
-      comedy: now + 19000,
+      comedy: now + 600000 + Math.floor(Math.random() * 300000),
       wheel: now + 30000,
       legend: now + 43000,
       siren: now + 60000,
@@ -197,10 +197,14 @@ export class AmbientEngine {
     }
 
     if (this.isAutoEnabled('comedy') && now >= this.nextShow.comedy) {
-      this.nextShow.comedy = now + 65000 + Math.floor(Math.random() * 20000);
-      const scenarios = ['wife_chase', 'chicken_dog', 'tea_debt', 'modem_rescue'];
+      if (this.engine?.current?.action === 'grand' || viral.siren.getState().active) {
+        this.nextShow.comedy = now + 15000;
+        return null;
+      }
+      this.nextShow.comedy = now + 600000 + Math.floor(Math.random() * 300000);
+      const scenarios = ['wife_chase', 'chicken_dog', 'tea_debt', 'modem_rescue', 'court_sl', 'teahouse_audit'];
       const scenario = scenarios[Math.floor(Math.random() * scenarios.length)];
-      const payload = { scenario, timestamp: now, automatic: true };
+      const payload = { scenario, grandStage: true, hideChartMs: 18500, timestamp: now, automatic: true };
       this.onBroadcast('street_comedy_broadcast', payload);
       return { type: 'auto_comedy', payload };
     }

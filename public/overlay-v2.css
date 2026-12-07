@@ -753,8 +753,13 @@ body.thanking-donor #ranking{visibility:hidden}
   display:flex;
   flex-direction:column;
   box-sizing:border-box;
-  transition:height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition:height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.42s ease, transform 0.42s cubic-bezier(0.2, 0.9, 0.3, 1);
   transform:translateZ(0);
+}
+.forex-chart-board.chart-comedy-paused{
+  opacity:0;
+  transform:scale(0.93) translateY(-16px);
+  pointer-events:none;
 }
 .forex-chart-board.ratio-cinema{
   height:740px;
@@ -860,7 +865,7 @@ body.thanking-donor #ranking{visibility:hidden}
      here made the iframe overflow toward the tug-of-war panel at some scales. */
   height:auto;
   min-height:0;
-  background:#131722;
+  background:#000000;
   position:relative;
   display:block;
   overflow:hidden;
@@ -868,6 +873,20 @@ body.thanking-donor #ranking{visibility:hidden}
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility;
+}
+.forex-tv-frame .mt5-chart-canvas{
+  width:100%;
+  height:100%;
+  display:block;
+}
+.forex-chart-board[data-chart-mode="obs-transparent"],
+.forex-chart-board[data-chart-mode="obs-transparent"] .forex-tv-frame{
+  background:transparent!important;
+  box-shadow:none;
+}
+.forex-chart-board[data-chart-mode="obs-transparent"] .forex-tv-frame::after{
+  content:'';
+  display:block;
 }
 /* Render TradingView into a compact logical viewport (100% / --chart-zoom) and
    scale up from top-left so candlesticks, price axis labels, and attribution
@@ -2645,4 +2664,514 @@ body.lite-mode .mobile-chart-lite small { color:#b7c2cf; max-width:620px; font-s
 @keyframes but-float-bob {
   0% { transform: translateY(0) rotate(-1.5deg); }
   100% { transform: translateY(-10px) rotate(1.5deg); }
+}
+
+/* ==========================================================================
+   GRAND MERGED COMEDY THEATER STAGE (TẠM TẮT CHART · NHÂN VẬT #HALL LÊN SÂN)
+   ========================================================================== */
+.comedy-theater-stage {
+  position: absolute;
+  left: 14px;
+  top: 74px;
+  width: 1052px;
+  height: 700px;
+  z-index: 64;
+  border-radius: 18px;
+  border: 3px solid #f59e0b;
+  background: radial-gradient(circle at 50% 18%, rgba(146, 64, 14, 0.48), rgba(24, 12, 6, 0.97) 68%),
+    linear-gradient(180deg, rgba(28, 13, 6, 0.98) 0%, rgba(16, 8, 4, 0.98) 100%);
+  box-shadow: 0 18px 65px rgba(0, 0, 0, 0.95), 0 0 38px rgba(245, 158, 11, 0.42), inset 0 0 40px rgba(245, 158, 11, 0.16);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 20px 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+  animation: theater-curtain-open 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.15) both;
+}
+.comedy-theater-stage[hidden] {
+  display: none !important;
+}
+@keyframes theater-curtain-open {
+  0% { opacity: 0; transform: scale(0.94) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.theater-marquee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid rgba(245, 158, 11, 0.35);
+}
+.theater-pill {
+  background: linear-gradient(90deg, #b45309, #d97706);
+  color: #fffbeb;
+  border: 1.5px solid #fde047;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+.theater-title {
+  flex: 1;
+  text-align: center;
+  color: #fef08a;
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+}
+.theater-countdown {
+  background: rgba(15, 23, 42, 0.9);
+  color: #7dd3fc;
+  border: 1.5px solid rgba(125, 211, 252, 0.48);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.theater-backdrop {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 18px 18px 14px;
+  overflow: hidden;
+}
+.theater-spotlight {
+  position: absolute;
+  top: -18px;
+  width: 290px;
+  height: 115%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(253, 224, 71, 0.22) 0%, rgba(245, 158, 11, 0.05) 60%, transparent 100%);
+  clip-path: polygon(32% 0%, 68% 0%, 100% 100%, 0% 100%);
+  opacity: 0.42;
+  transition: opacity 0.25s ease;
+}
+.theater-spotlight.left { left: 48px; }
+.theater-spotlight.center { left: 50%; transform: translateX(-50%); }
+.theater-spotlight.right { right: 48px; }
+
+.theater-cast-row {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 18px;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theater-cast-row.chase-right .theater-actor-slot:first-child {
+  transform: translateX(48px) rotate(-4deg);
+}
+.theater-cast-row.chase-right .theater-actor-slot:last-child {
+  transform: translateX(-54px) rotate(4deg);
+}
+.theater-cast-row.chase-left .theater-actor-slot:first-child {
+  transform: translateX(54px) rotate(-5deg);
+}
+.theater-cast-row.chase-left .theater-actor-slot:last-child {
+  transform: translateX(-48px) rotate(5deg);
+}
+.theater-actor-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), filter 0.25s ease, opacity 0.25s ease;
+  opacity: 0.84;
+}
+.theater-actor-slot.is-speaking {
+  opacity: 1;
+  transform: translateY(-10px) scale(1.07);
+  filter: drop-shadow(0 0 22px rgba(253, 224, 71, 0.65));
+}
+.theater-speech-bubble {
+  min-height: 66px;
+  max-width: 312px;
+  background: #fffbeb;
+  color: #1e1107;
+  border: 3px solid #d97706;
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.32;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+  margin-bottom: 10px;
+  opacity: 0;
+  transform: scale(0.86) translateY(8px);
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.theater-actor-slot.has-line .theater-speech-bubble {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+.theater-actor-slot.is-speaking .theater-speech-bubble {
+  background: #fef08a;
+  border-color: #ea580c;
+  box-shadow: 0 12px 28px rgba(245, 158, 11, 0.55);
+}
+.theater-actor-stage {
+  position: relative;
+  width: 172px;
+  height: 196px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.theater-actor-slot.is-speaking .theater-actor-stage {
+  animation: theater-actor-bob 0.35s infinite alternate ease-in-out;
+}
+@keyframes theater-actor-bob {
+  0% { transform: translateY(0) rotate(-2deg); }
+  100% { transform: translateY(-9px) rotate(2deg); }
+}
+.theater-actor-prop {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 38px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
+  z-index: 4;
+}
+.theater-actor-badge {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 2px solid #f59e0b;
+  border-radius: 999px;
+  padding: 4px 14px 4px 6px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.7);
+}
+.theater-actor-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #b45309;
+  color: #fffbeb;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.5px solid #fde047;
+}
+.theater-actor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.theater-actor-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.theater-actor-meta strong {
+  color: #fef08a;
+  font-size: 15px;
+  font-weight: 900;
+}
+.theater-actor-meta small {
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.theater-vote-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 9px 14px;
+  background: rgba(12, 10, 9, 0.82);
+  border: 1.5px solid rgba(245, 158, 11, 0.38);
+  border-radius: 14px;
+}
+.theater-vote-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 235px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.theater-vote-side.right {
+  justify-content: flex-end;
+}
+.theater-vote-side .vote-key {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid #f59e0b;
+  color: #fde047;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.theater-vote-side .vote-num {
+  color: #4ade80;
+  font-size: 18px;
+  font-weight: 900;
+}
+.theater-vote-side.right .vote-num {
+  color: #fb7185;
+}
+.theater-vote-track {
+  flex: 1;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.theater-vote-fill-left {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  transition: width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.theater-dialogue-strip {
+  margin-top: 10px;
+  padding: 10px 18px;
+  background: rgba(254, 240, 138, 0.14);
+  border: 1.5px solid rgba(253, 224, 71, 0.45);
+  border-radius: 12px;
+  color: #fffbeb;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.35;
+}
+
+/* Seated #hall characters stepped up onto the stage & chain reaction wave below */
+.hall-person.on-comedy-stage .seat-occupant {
+  opacity: 0.22;
+  filter: grayscale(0.45);
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+.hall-person.on-comedy-stage .seat-vacant:not([hidden]) {
+  display: inline-block;
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  color: #1e1107;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 25;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+}
+.hall-person.crowd-wave-active .hall-pose.active {
+  filter: drop-shadow(0 0 13px rgba(253, 224, 71, 0.92));
+}
+
+/* Free viewer progression glow & crown badges on #hall seats */
+.hall-person.free-star-trader .seat-badge {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+}
+.hall-person.free-crown-trader .hall-pose.active {
+  filter: drop-shadow(0 0 11px rgba(250, 204, 21, 0.88));
+}
+.hall-person.free-crown-trader .seat-badge {
+  border-color: #fde047;
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.95));
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+}
+
+/* Compact 1-row FOMO Hook Strip below chart (Candle Duel M3 + Community Hearts + Stage Timer) */
+.fomo-hook-strip {
+  position: absolute;
+  left: 14px;
+  top: 750px;
+  width: 1052px;
+  height: 38px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(24, 12, 6, 0.94), rgba(45, 22, 10, 0.94));
+  border: 1.5px solid rgba(223, 189, 116, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
+  box-sizing: border-box;
+  font-size: 13.5px;
+  color: #fef3c7;
+}
+.fomo-hook-strip[hidden] {
+  display: none !important;
+}
+.fomo-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.fomo-chip.duel {
+  flex: 1.35;
+}
+.fomo-tag {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid #f59e0b;
+  color: #fde047;
+  font-weight: 900;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.fomo-duel-votes {
+  font-weight: 900;
+  color: #ffffff;
+}
+.fomo-duel-ref {
+  color: #e2e8f0;
+  font-weight: 600;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fomo-timer {
+  margin-left: auto;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #7dd3fc;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 12.5px;
+}
+.fomo-chip.duel.is-urgent .fomo-timer {
+  color: #fecaca;
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.9);
+  animation: pulse-urgent 0.7s infinite alternate;
+}
+@keyframes pulse-urgent {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.08); }
+}
+.fomo-chip.hearts {
+  flex: 1;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0 12px;
+}
+.fomo-heart-text {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #fbcfe8;
+}
+.fomo-heart-track {
+  flex: 1;
+  min-width: 72px;
+  height: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border-radius: 999px;
+  border: 1px solid rgba(244, 114, 182, 0.4);
+  overflow: hidden;
+}
+.fomo-heart-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ec4899, #f59e0b);
+  transition: width 0.35s ease;
+}
+.fomo-chip.comedy {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #fde68a;
+}
+
+/* 4-second Bảng Phong Thần / Community Heart Celebration popup */
+.hall-of-fame-toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 820px;
+  margin: 0 auto;
+  transform-origin: center center;
+  width: 840px;
+  max-width: calc(100% - 48px);
+  box-sizing: border-box;
+  z-index: 68;
+  background: linear-gradient(145deg, rgba(28, 13, 6, 0.97), rgba(69, 26, 8, 0.97));
+  border: 3px solid #fbbf24;
+  border-radius: 20px;
+  padding: 16px 22px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.95), 0 0 38px rgba(251, 191, 36, 0.55);
+  text-align: center;
+  animation: comic-pop 0.36s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+.hall-of-fame-toast[hidden] {
+  display: none !important;
+}
+.hof-header {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+.hof-sub {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fed7aa;
+}
+.hof-cards {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.hof-card {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hof-card.funny {
+  border-color: rgba(251, 113, 133, 0.65);
+}
+.hof-card-badge {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde047;
+}
+.hof-card.funny .hof-card-badge {
+  color: #fda4af;
+}
+.hof-card-name {
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.hof-card-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+/* Mobile-friendly Spotlight Focus mode: softly dim peripheral clutter during major shows */
+body.spotlight-focus .ritual-board,
+body.spotlight-focus #ranking,
+body.spotlight-focus .cinema-hall-label,
+body.spotlight-focus .street-flank-decor {
+  opacity: 0.24 !important;
+  transition: opacity 0.35s ease;
 }

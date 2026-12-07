@@ -1,4 +1,4 @@
-import { RUNTIME_REVISION, AUTO_FEATURE_META, AUTO_FEATURE_KEYS } from './experience.js?v=wooden-v2.8';
+import { RUNTIME_REVISION, AUTO_FEATURE_META, AUTO_FEATURE_KEYS } from './experience.js?v=wooden-v2.10';
 import { resolveWsUrl } from './ws-url.js';
 const $ = id => document.getElementById(id);
 const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,7 +35,7 @@ $('musicFile').onchange = () => attempt(async () => {
   } catch (e) { renderMusicOptions(); throw e; }
   finally { $('musicFile').disabled = false; }
 });
-for (const [id, key] of [['boardVisible', 'showRitualBoard'], ['topVisible', 'showLeaderboard']]) $(id).onchange = () => attempt(async () => { await api('config', { ...state.config, [key]: $(id).checked }, 'PUT'); feedback('Đã cập nhật màn hình phát.'); });
+for (const [id, key] of [['boardVisible', 'showRitualBoard'], ['topVisible', 'showLeaderboard'], ['tugVisible', 'showTugArena']]) $(id)?.addEventListener('change', () => attempt(async () => { await api('config', { ...state.config, [key]: $(id).checked }, 'PUT'); feedback('Đã cập nhật màn hình phát.'); }));
 fetch('/api/fortunes').then(r => r.json()).then(c => {
   fortuneCatalog = c;
   $('fortuneSample').replaceChildren(...c.items.map(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = `${f.number}. ${f.title}${f.audio ? ` · ${f.audio.duration.toFixed(1)} giây` : ' · Thiếu audio'}`; return o; }));
@@ -71,6 +71,13 @@ document.querySelectorAll('.tf-select-btn').forEach(btn => {
     const tf = btn.dataset.tf;
     await api('config', { ...state.config, chartTimeframe: tf }, 'PUT');
     feedback(`Đã đổi khung nến stream: ${tf}M`);
+  });
+});
+document.querySelectorAll('.chart-mode-btn').forEach(btn => {
+  btn.onclick = () => attempt(async () => {
+    const chartMode = btn.dataset.chartMode;
+    await api('config', { ...state.config, chartMode }, 'PUT');
+    feedback(`Đã chuyển kiểu chart: ${btn.textContent.trim()}`);
   });
 });
 $('connectForm').onsubmit = e => { e.preventDefault(); attempt(async () => { const username = $('username').value.trim().replace(/^@/, ''); if (!/^[\w.]{2,50}$/.test(username)) throw new Error('Nhập @username hợp lệ, không nhập đường link.'); await api('config', { ...state.config, username }, 'PUT'); await api('connect', { username }); feedback('Đang thử kết nối. Xem trạng thái kênh bên dưới.'); }); };
@@ -167,19 +174,25 @@ function render(s) {
   $('likeStatus').textContent = lastLike ? `Tim thật đã nhận: ${num(s.participation.receivedLikes)} · ${lastLike.nickname}: +${lastLike.count} tim, ${lastLike.joined ? 1 : lastLike.progress}/1 · ${likeStatuses[lastLike.status] || lastLike.status}${lastLike.seatStatus === 'seated' ? ' · Đã kéo ghế ngồi' : lastLike.seatStatus === 'rotating' ? ' · Đã vào Xóm Trade, luân phiên hiển thị' : ''}` : 'Chưa nhận gói tim thật trong phiên này. Tim mô phỏng không tính vào đây.';
   if (!initialized) { initialized = true; $('username').value = s.config.username; draftRules = structuredClone(s.config.rules.filter(r => r.type === 'comment')); renderRules(); fillSettings(); }
   $('boardVisible').checked = s.config.showRitualBoard; $('topVisible').checked = s.config.showLeaderboard;
+  if ($('tugVisible')) $('tugVisible').checked = s.config.showTugArena !== false;
   renderAutoFeatures(s.config.autoFeatures);
   $('fortuneAudioStatus').textContent = `${s.fortuneAudio.ready}/${s.fortuneAudio.total} lời xăm có audio · ${s.fortuneAudio.voice}${s.fortuneAudio.missing.length ? ' · Thiếu: ' + s.fortuneAudio.missing.join(', ') : ' · Sẵn sàng phát local'}`;
   $('fortuneAudioStatus').classList.toggle('error', s.fortuneAudio.ready !== s.fortuneAudio.total);
   if (!$('tierSummary').children.length) $('tierSummary').innerHTML = s.config.giftTiers.map((t, i) => `<span><b>${t.min}${i === 6 ? '+' : ''} xu</b> ${escape(t.label)}</span>`).join('');
   const curSymbol = s.config.chartSymbol || 'FX:EURUSD';
   const curTf = s.config.chartTimeframe || '15';
+  const curMode = s.config.chartMode || 'mt5-dark';
   const sMap = { 'FX:EURUSD': 'EUR/USD', 'FX:GBPUSD': 'GBP/USD', 'FX:USDJPY': 'USD/JPY', 'OANDA:XAUUSD': 'Vàng (XAU/USD)' };
-  if ($('activeChartTag')) $('activeChartTag').textContent = `${sMap[curSymbol] || curSymbol} (${curTf}M)`;
+  const mMap = { 'mt5-dark': 'MT5 Tối', 'mt5-classic': 'MT5 Cổ Điển', 'obs-transparent': 'OBS Trong Suốt', tradingview: 'TradingView' };
+  if ($('activeChartTag')) $('activeChartTag').textContent = `${sMap[curSymbol] || curSymbol} (${curTf}M) · ${mMap[curMode] || curMode}`;
   document.querySelectorAll('.chart-select-btn').forEach(btn => {
     btn.classList.toggle('primary', btn.dataset.symbol === curSymbol);
   });
   document.querySelectorAll('.tf-select-btn').forEach(btn => {
     btn.classList.toggle('primary', btn.dataset.tf === curTf);
+  });
+  document.querySelectorAll('.chart-mode-btn').forEach(btn => {
+    btn.classList.toggle('primary', btn.dataset.chartMode === curMode);
   });
   const connected = s.source.status === 'connected';
   const sourceLabels = { disconnected: 'Chưa kết nối', connecting: 'Đang kết nối…', retrying: 'Đang thử lại…', connected: 'Đã kết nối', error: 'Kết nối lỗi' };
@@ -306,6 +319,22 @@ $('btnAdminBut')?.addEventListener('click', () => attempt(async () => {
   const msg = `🧙 Ông Bụt: "${res.text}"`;
   feedback(msg);
   if ($('adminButFeedback')) $('adminButFeedback').textContent = msg;
+}));
+
+$('btnAdminSettleDuel')?.addEventListener('click', () => attempt(async () => {
+  const res = await api('engagement/duel/settle', { forceOutcome: Math.random() < 0.5 ? 'green' : 'red' });
+  feedback(`🏆 Đã chốt Kèo Nến #${res.result?.roundNumber || ''}: ${res.result?.outcome?.toUpperCase() || ''}`);
+}));
+
+$('btnAdminPulseSpike')?.addEventListener('click', () => attempt(async () => {
+  const kind = Math.random() < 0.5 ? 'spike-up' : 'drop-down';
+  await api('engagement/pulse/trigger', { kind });
+  feedback(kind === 'spike-up' ? '🚀 Đã phát phản ứng Vàng tăng mạnh!' : '📉 Đã phát phản ứng Vàng tụt mạnh!');
+}));
+
+$('btnAdminHeartsBurst')?.addEventListener('click', () => attempt(async () => {
+  const res = await api('engagement/hearts/burst', {});
+  feedback(`💖 Đã kích hoạt bùng nổ Mốc ${res.milestone?.milestone || 100} tim cộng đồng!`);
 }));
 
 function renderAutoFeatures(autoFeatures = {}) {

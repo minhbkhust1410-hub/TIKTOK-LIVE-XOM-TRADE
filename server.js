@@ -15,6 +15,8 @@ import { ScoreLedger, ACTIONS as FOREX_ACTIONS } from './src/score.js';
 import { ViralEngine, detectCommentIntent, detectSirenRescueIntent } from './src/viral-engine.js';
 import { AmbientEngine } from './src/ambient.js';
 import { getOrSynthesizeTts, VOICES, prewarmTtsCache } from './src/tts-engine.js';
+import { MarketDataService } from './src/market.js';
+import { EngagementEngine, detectCandleDuelSide } from './src/engagement.js';
 import { pickButAppearance } from './public/js/but-lines.js';
 
 const GIFT_TUG_POWER_TIERS = [
@@ -79,45 +81,22 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   const viralEngine = new ViralEngine();
   const app = express(); app.set('trust proxy', 1); const server = http.createServer(app); const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
   const clients = new Map(); let source;
-  // XAU/USD quote deliberately follows the same TradingView OANDA:XAUUSD feed as
-  // the displayed chart, so the large header quote does not drift from it.
-  let goldSpot = { status: 'loading', symbol: 'XAU/USD', price: null, change: null, changePercent: null, asOf: null, source: 'TradingView OANDA:XAUUSD', fetchedAt: null, error: null };
-  async function refreshGoldSpot() {
-    try {
-      const response = await fetch('https://scanner.tradingview.com/cfd/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'XomTrade-Live/1.0 (+local OBS overlay)' },
-        body: JSON.stringify({
-          symbols: { tickers: ['OANDA:XAUUSD'], query: { types: [] } },
-          columns: ['close', 'change', 'change_abs', 'description']
-        }),
-        signal: AbortSignal.timeout(9000)
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      const rawFeed = data?.data?.[0]?.d || [];
-      // Scanner normally returns an array; tolerate the whitespace-delimited
-      // form returned by a few TradingView CDN nodes as well.
-      const feed = Array.isArray(rawFeed) ? rawFeed : String(rawFeed).split(/\s+/);
-      const price = Number(feed[0]);
-      if (!Number.isFinite(price) || price <= 0) throw new Error('Giá XAU/USD không hợp lệ');
-      goldSpot = {
-        status: 'fresh',
-        symbol: 'XAU/USD',
-        price: +price.toFixed(3),
-        change: Number.isFinite(Number(feed[2])) ? +Number(feed[2]).toFixed(3) : null,
-        changePercent: Number.isFinite(Number(feed[1])) ? +Number(feed[1]).toFixed(3) : null,
-        asOf: new Date().toISOString(),
-        source: 'TradingView OANDA:XAUUSD',
-        fetchedAt: Date.now(),
-        error: null
-      };
-    } catch (error) {
-      goldSpot = { ...goldSpot, status: goldSpot.price ? 'stale' : 'unavailable', error: error.message, fetchedAt: Date.now() };
+  // Live market feed & viewer engagement engine (Candle Duel, Heart FOMO, Live Pulse).
+  const marketData = new MarketDataService();
+  const engagement = new EngagementEngine({ roundDurationMs: 180000, milestoneStep: 100 });
+  const getActiveTraderNames = () => Object.values(engine.stats?.session?.participants || {}).map(p => p.name).filter(Boolean);
+  const refreshGoldSpot = async () => {
+    const spot = await marketData.refreshGoldSpot();
+    if (!spot || !Number.isFinite(spot.price)) return spot;
+    engagement.syncOpenPriceIfEmpty(spot.price);
+    if (engine.config?.autoFeatures?.marketPulse !== false) {
+      const pulse = engagement.evaluatePricePulse(spot, getActiveTraderNames());
+      if (pulse) broadcastAll('market_pulse_broadcast', pulse);
     }
-  }
+    return spot;
+  };
   refreshGoldSpot();
-  const goldSpotTimer = setInterval(refreshGoldSpot, 30000);
+  const goldSpotTimer = setInterval(refreshGoldSpot, 15000);
   // Short-lived command journal.  A Browser Source can reconnect while OBS is
   // changing scenes or while a remote connection is briefly slow.  Keeping
   // the recent visual commands means a late Overlay still receives the active
@@ -131,7 +110,8 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     'tug_state_broadcast', 'tug_result_broadcast', 'wheel_result_broadcast',
     'siren_alert_broadcast', 'siren_resolved_broadcast', 'breaking_news_broadcast',
     'street_comedy_broadcast', 'trader_legend_broadcast', 'trader_walk_in',
-    'but_visit_broadcast', 'thousand_likes_broadcast', 'new_follower_broadcast'
+    'but_visit_broadcast', 'thousand_likes_broadcast', 'new_follower_broadcast',
+    'candle_duel_result', 'market_pulse_broadcast', 'heart_milestone_broadcast'
   ]);
   const eventLifetime = (type, data) => {
     if (type === 'siren_alert_broadcast') return Math.max(15000, Math.min(60000, Number(data?.durationMs) || 15000));
@@ -226,6 +206,19 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   viralEngine.on('change', () => broadcastAll('viral_state', viralEngine.getState()));
 
   let ambientEngine;
+  const COMEDY_SCENARIO_IDS = ['wife_chase', 'chicken_dog', 'tea_debt', 'modem_rescue', 'court_sl', 'teahouse_audit'];
+  const buildComedyPayload = ({ scenario, grandStage = true, hideChartMs = 18500, automatic = false } = {}) => ({
+    scenario: scenario || COMEDY_SCENARIO_IDS[Math.floor(Math.random() * COMEDY_SCENARIO_IDS.length)],
+    grandStage: grandStage !== false,
+    hideChartMs: Math.max(8000, Math.min(30000, Number(hideChartMs) || 18500)),
+    timestamp: Date.now(),
+    ...(automatic ? { automatic: true } : {})
+  });
+  const emitComedyVoteFromText = (text, nickname) => {
+    const trimmed = String(text || '').trim();
+    const side = /^(1|phe\s*1|team\s*1)\b/i.test(trimmed) ? 1 : /^(2|phe\s*2|team\s*2)\b/i.test(trimmed) ? 2 : 0;
+    if (side) broadcastAll('comedy_vote_broadcast', { side, nickname: nickname || 'Khán giả' });
+  };
   const broadcastTugUpdate = (pullRes) => {
     if (!pullRes?.ok) return;
     if (pullRes.finished && pullRes.result) broadcastAll('tug_result_broadcast', pullRes.result);
@@ -287,6 +280,9 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
         });
       }
       applySirenRescueTap(e);
+      const heartMilestone = engagement.recordHearts(e.userId, e.nickname, e.avatar, added);
+      if (heartMilestone) broadcastAll('heart_milestone_broadcast', heartMilestone);
+      broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
     }
 
     if (e.kind === 'follow') {
@@ -321,6 +317,14 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
       }
       if (detectSirenRescueIntent(e.comment)) {
         applySirenRescueTap(e);
+      }
+      emitComedyVoteFromText(e.comment, e.nickname);
+      if (engine.config?.autoFeatures?.candleDuel !== false) {
+        const duelSide = detectCandleDuelSide(e.comment);
+        if (duelSide) {
+          const v = engagement.voteDuel(e.userId, e.nickname, e.avatar, duelSide, marketData.goldSpot?.price);
+          if (v?.ok) broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
+        }
       }
     }
 
@@ -434,7 +438,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     // simulation endpoints, configuration, or write API calls.
     const remoteControlPage = req.path === remoteControlPath;
     const remoteControlApi = req.path.startsWith('/api/remote-control/') && hasRemoteControlToken(req);
-    if (!remoteControlPage && !remoteControlApi && (!['GET', 'HEAD'].includes(req.method) || ['/admin', '/live-test', '/cockpit', '/test', '/demo'].includes(req.path) || req.path.startsWith('/api/') && !['/api/state', '/api/viral/state', '/api/overlay/events', '/api/news/ticker', '/api/market/xauusd', '/api/fortunes', '/api/tts', '/api/tts/voices'].includes(req.path))) {
+    if (!remoteControlPage && !remoteControlApi && (!['GET', 'HEAD'].includes(req.method) || ['/admin', '/live-test', '/cockpit', '/test', '/demo'].includes(req.path) || req.path.startsWith('/api/') && !['/api/state', '/api/viral/state', '/api/engagement/state', '/api/overlay/events', '/api/news/ticker', '/api/market/xauusd', '/api/market/candles', '/api/fortunes', '/api/tts', '/api/tts/voices'].includes(req.path))) {
       return res.status(403).json({ error: 'Link công khai chỉ phục vụ màn hình OBS.' });
     }
     next();
@@ -644,8 +648,9 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
         return respond(broadcastAll('breaking_news_broadcast', flash), 'Đã phát Tin nóng.');
       }
       if (command === 'comedy') {
-        const payload = { scenario: 'wife_chase', timestamp: Date.now() };
-        return respond(broadcastAll('street_comedy_broadcast', payload), 'Đã diễn tiểu phẩm.');
+        const payload = buildComedyPayload();
+        if (ambientEngine?.nextShow) ambientEngine.nextShow.comedy = Date.now() + 600000 + Math.floor(Math.random() * 300000);
+        return respond(broadcastAll('street_comedy_broadcast', payload), 'Đã diễn tiểu phẩm sân khấu.');
       }
       if (command === 'legend') {
         const payload = { legend: { author: 'CZ Binance', title: 'Bậc Thầy Gồng Lãi', quote: 'If you cannot hold, you will not be rich!', badge: '💎' }, timestamp: Date.now() };
@@ -779,8 +784,9 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
 
   // Street Market Comedy Slapstick Trigger Endpoint
   app.post('/api/viral/comedy/trigger', (req, res) => {
-    const { scenario = 'wife_chase', type } = req.body || {};
-    const payload = { scenario: type || scenario, timestamp: Date.now() };
+    const { scenario, type, grandStage = true, hideChartMs = 18500 } = req.body || {};
+    const payload = buildComedyPayload({ scenario: type || scenario, grandStage, hideChartMs });
+    if (ambientEngine?.nextShow) ambientEngine.nextShow.comedy = Date.now() + 600000 + Math.floor(Math.random() * 300000);
     broadcastAll('street_comedy_broadcast', payload);
     res.json({ ok: true, ...payload });
   });
@@ -845,6 +851,40 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     res.json(viralEngine.getState(activeTraders, req.query.roomId || 'general'));
   });
 
+  // Engagement Endpoints (Kèo Phán Nến 3p, Phản ứng Giá Vàng thật, Mốc Tim Cộng Đồng)
+  app.get('/api/engagement/state', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price) });
+  });
+
+  app.post('/api/engagement/duel/settle', (req, res) => {
+    const forceOutcome = req.body?.forceOutcome;
+    const baseOpen = engagement.duel.openPrice || marketData.goldSpot?.price || 3540;
+    const closePrice = forceOutcome === 'green'
+      ? Number((baseOpen + 1.8).toFixed(2))
+      : forceOutcome === 'red'
+        ? Number((baseOpen - 1.8).toFixed(2))
+        : (marketData.goldSpot?.price || baseOpen);
+    const result = engagement.settleDuel(closePrice);
+    broadcastAll('candle_duel_result', result);
+    broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
+    res.json({ ok: true, result });
+  });
+
+  app.post('/api/engagement/pulse/trigger', (req, res) => {
+    const kind = ['spike-up', 'drop-down', 'flat-sleep'].includes(req.body?.kind) ? req.body.kind : 'spike-up';
+    const pulse = engagement.evaluatePricePulse(marketData.goldSpot, getActiveTraderNames(), Date.now(), kind);
+    if (pulse) broadcastAll('market_pulse_broadcast', pulse);
+    res.json({ ok: true, pulse });
+  });
+
+  app.post('/api/engagement/hearts/burst', (_req, res) => {
+    const milestone = engagement.triggerSyntheticHeartMilestone();
+    if (milestone) broadcastAll('heart_milestone_broadcast', milestone);
+    broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
+    res.json({ ok: true, milestone });
+  });
+
   // HTTP delivery fallback for Browser Sources.  WebSocket remains the fast
   // path; this tiny feed heals a missed command after a network hiccup or an
   // OBS source reload.  It is read-only and therefore safe on the public
@@ -864,7 +904,17 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
 
   app.get('/api/market/xauusd', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ...goldSpot, serverTime: Date.now() });
+    res.json({ ...marketData.goldSpot, serverTime: Date.now() });
+  });
+
+  app.get('/api/market/candles', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const data = await marketData.getCandles(req.query.symbol || 'OANDA:XAUUSD', req.query.tf || '15');
+      res.json({ ok: true, ...data });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err.message || 'Không lấy được dữ liệu nến.' });
+    }
   });
 
   // Ambient Simulation REST Endpoints
@@ -1162,6 +1212,14 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
                 broadcastAll('tug_state_broadcast', viralEngine.tug.getState());
               }
             }
+            emitComedyVoteFromText(data.text, meta.nickname);
+            if (engine.config?.autoFeatures?.candleDuel !== false) {
+              const duelSide = detectCandleDuelSide(data.text);
+              if (duelSide) {
+                const v = engagement.voteDuel(meta.userId, meta.nickname, meta.avatar, duelSide, marketData.goldSpot?.price);
+                if (v?.ok) broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
+              }
+            }
           } else if (type === 'reaction') {
             const meta = roomManager.clientMeta.get(ws);
             if (!meta) return;
@@ -1343,6 +1401,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     ws.send(JSON.stringify({ type: 'hello', data: { id: client.id } }));
     ws.send(JSON.stringify({ type: 'state', data: snapshot() }));
     ws.send(JSON.stringify({ type: 'viral_state', data: viralEngine.getState() }));
+    ws.send(JSON.stringify({ type: 'engagement_state', data: engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price) }));
     ws.on('message', raw => {
       try {
         const msg = JSON.parse(raw);
@@ -1400,7 +1459,14 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     ws.on('error', () => {});
     ws.on('close', () => { clients.delete(ws); if (engine.renderer === client.id) { engine.setRenderer(null); chooseRenderer(); } changed(); });
   });
-  const tick = setInterval(() => engine.tick(), 1000);
+  const tick = setInterval(() => {
+    engine.tick();
+    if (engine.config?.autoFeatures?.candleDuel !== false && engagement.shouldSettleDuel()) {
+      const res = engagement.settleDuel(marketData.goldSpot?.price);
+      broadcastAll('candle_duel_result', res);
+      broadcastAll('engagement_state', engagement.getState(ambientEngine?.nextShow?.comedy, marketData.goldSpot?.price));
+    }
+  }, 1000);
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (ws.isAlive === false) {
@@ -1434,7 +1500,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     wss.close();
     return new Promise(resolve => server.close(resolve));
   }
-  return { app, server, engine, source, scoreLedger, roomManager, viralEngine, ambientEngine, close };
+  return { app, server, engine, source, scoreLedger, roomManager, viralEngine, ambientEngine, engagement, close };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,3 +1,5 @@
+import { Mt5ChartRenderer } from './js/mt5-chart.js?v=mt5-v4';
+
 // Client App for Đu Chart Online
 const $ = id => document.getElementById(id);
 
@@ -87,74 +89,48 @@ let ws = null;
 let pingInterval = null;
 let fortunesCatalog = [];
 
-// --- TradingView Chart Widget Integration ---
-let tvWidget = null;
-let chartLoadTimer = null;
+// --- MT5 Style Chart Integration (Zero TradingView dependency) ---
+let mt5WebChart = null;
 
 function renderTradingViewChart(symbol, timeframe) {
   const container = $('tradingview_embed');
   if (!container) return;
-  container.replaceChildren();
 
-  $('chartLoading').classList.remove('hidden');
-  $('chartFallback').classList.add('hidden');
+  $('chartFallback')?.classList.add('hidden');
+  $('chartLoading')?.classList.remove('hidden');
 
-  // Update label
   const symbolMap = {
     'FX:EURUSD': 'EUR/USD',
     'FX:GBPUSD': 'GBP/USD',
     'FX:USDJPY': 'USD/JPY',
     'OANDA:XAUUSD': 'Vàng (XAU/USD)'
   };
-  $('chartActiveSymbolLabel').textContent = `${symbolMap[symbol] || symbol} (${timeframe}M)`;
-  $('externalChartLink').href = `https://www.tradingview.com/symbols/${symbol.split(':')[1] || 'EURUSD'}/`;
+  const tfLabel = timeframe === '240' ? '4H' : timeframe === '60' ? '1H' : timeframe === 'D' ? '1D' : `${timeframe}M`;
+  $('chartActiveSymbolLabel').textContent = `${symbolMap[symbol] || symbol} (${tfLabel})`;
 
-  // Start 8-second watchdog timer
-  clearTimeout(chartLoadTimer);
-  chartLoadTimer = setTimeout(() => {
-    // If iframe not created or failed
-    const iframe = container.querySelector('iframe');
-    if (!iframe) {
-      $('chartLoading').classList.add('hidden');
-      $('chartFallback').classList.remove('hidden');
-    }
-  }, 8000);
-
-  if (typeof TradingView !== 'undefined') {
-    try {
-      tvWidget = new TradingView.widget({
-        "autosize": true,
-        "symbol": symbol,
-        "interval": timeframe,
-        "timezone": "Asia/Ho_Chi_Minh",
-        "theme": "dark",
-        "style": "1",
-        "locale": "vi_VN",
-        "toolbar_bg": "#1c1917",
-        "enable_publishing": false,
-        "allow_symbol_change": false,
-        "container_id": "tradingview_embed"
-      });
-
-      // Hide loading overlay once iframe appears
-      const checkIframe = setInterval(() => {
-        if (container.querySelector('iframe')) {
-          clearInterval(checkIframe);
-          clearTimeout(chartLoadTimer);
-          setTimeout(() => $('chartLoading').classList.add('hidden'), 600);
-        }
-      }, 200);
-    } catch (err) {
-      console.error('TradingView init error:', err);
-      $('chartLoading').classList.add('hidden');
-      $('chartFallback').classList.remove('hidden');
-    }
-  } else {
-    // If TradingView script not loaded
-    clearTimeout(chartLoadTimer);
-    $('chartLoading').classList.add('hidden');
-    $('chartFallback').classList.remove('hidden');
+  if (mt5WebChart) {
+    mt5WebChart.setSymbolAndTimeframe(symbol, timeframe, true);
+    return;
   }
+
+  mt5WebChart = new Mt5ChartRenderer(container, {
+    symbol,
+    timeframe,
+    theme: 'mt5-dark',
+    interactive: true,
+    onData: json => {
+      $('chartLoading')?.classList.add('hidden');
+      $('chartFallback')?.classList.add('hidden');
+      const srcEl = $('chartFeedSourceLabel');
+      if (srcEl && json?.source) srcEl.textContent = `MT5 Canvas · ${json.source}`;
+    },
+    onError: () => {
+      if (!mt5WebChart?.data) {
+        $('chartLoading')?.classList.add('hidden');
+        $('chartFallback')?.classList.remove('hidden');
+      }
+    }
+  });
 }
 
 // --- WebSocket Realtime Connection ---

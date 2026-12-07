@@ -2,9 +2,11 @@
   "sceneTitle": "Đu Chart Online",
   "chartSymbol": "OANDA:XAUUSD",
   "chartTimeframe": "15",
+  "chartMode": "mt5-dark",
   "sceneVersion": "wooden-temple-v2",
   "showRitualBoard": true,
   "showLeaderboard": true,
+  "showTugArena": true,
   "voiceEnabled": true,
   "voiceVolume": 0.85,
   "autoFeatures": {

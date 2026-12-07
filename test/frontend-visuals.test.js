@@ -283,6 +283,15 @@ test('Visual Frontend Suite: 9. Hall Base Companion Limit & Real TikTok Visitor 
     const withFiveReal = buildHallSeatAssignments(fiveReal).filter(Boolean);
     assert.equal(withFiveReal.length, 5);
     assert.equal(withFiveReal.filter(u => u.isAmbient).length, 0);
+
+    // Check MT5 chart asset and config default chartMode
+    assert.equal(data.config.chartMode, 'mt5-dark');
+    const mt5Res = await fetch(`${baseUrl}/js/mt5-chart.js?v=mt5-v1`);
+    assert.equal(mt5Res.status, 200);
+    const { computeEma } = await import('../public/js/mt5-chart.js');
+    const ema = computeEma([{ close: 10 }, { close: 12 }, { close: 14 }], 2);
+    assert.equal(ema.length, 3);
+    assert.ok(ema[2] > ema[0]);
   } finally {
     await app.close();
   }

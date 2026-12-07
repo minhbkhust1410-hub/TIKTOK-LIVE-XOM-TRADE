@@ -138,7 +138,7 @@
         <div id="chartContainer" class="w-full h-full relative">
           <!-- TradingView Widget Script inserts iframe here -->
           <div id="tradingview_embed" class="w-full h-full"></div>
-          <div id="tvBrandMaskWeb" aria-hidden="true" title="Xóm Trade Live" class="absolute left-[8px] bottom-[32px] w-[42px] h-[42px] rounded-full bg-gradient-to-br from-[#3b2010] to-[#120904] border-2 border-[#dfbd74] shadow-lg flex flex-col items-center justify-center z-[15] pointer-events-auto select-none">
+          <div id="tvBrandMaskWeb" aria-hidden="true" hidden title="Xóm Trade Live" class="absolute left-[8px] bottom-[32px] w-[42px] h-[42px] rounded-full bg-gradient-to-br from-[#3b2010] to-[#120904] border-2 border-[#dfbd74] shadow-lg flex flex-col items-center justify-center z-[15] pointer-events-auto select-none">
             <span class="text-sm leading-none">🪙</span>
             <span class="text-[6px] font-black tracking-tight text-amber-200 leading-none mt-0.5">XÓM</span>
           </div>
@@ -146,19 +146,17 @@
           <!-- Loading Indicator -->
           <div id="chartLoading" class="absolute inset-0 bg-stone-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 z-10 transition-opacity duration-300">
             <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-            <p class="text-xs font-medium text-amber-300 font-mono">Đang kết nối luồng nến TradingView chính thức…</p>
+            <p class="text-xs font-medium text-amber-300 font-mono">Đang kết nối luồng nến MT5 Realtime…</p>
           </div>
 
           <!-- Chart Error & Offline Fallback -->
           <div id="chartFallback" class="absolute inset-0 bg-stone-950/95 flex flex-col items-center justify-center p-6 text-center gap-3 z-20 hidden">
             <span class="text-4xl">⚠️</span>
-            <h3 class="text-base font-bold text-red-400">Không thể tải chart từ TradingView</h3>
-            <p class="text-xs text-stone-400 max-w-md">Có thể do kết nối mạng chập chờn hoặc tiện ích chặn quảng cáo đang chặn script của TradingView.</p>
+            <h3 class="text-base font-bold text-red-400">Chưa tải được luồng nến trực tuyến</h3>
+            <p class="text-xs text-stone-400 max-w-md">Vui lòng kiểm tra kết nối mạng hoặc thử tải lại biểu đồ.</p>
             <div class="flex items-center gap-3 mt-2">
               <button id="retryChartBtn" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs rounded-xl transition">Thử tải lại chart</button>
-              <a id="externalChartLink" href="https://www.tradingview.com/symbols/EURUSD/" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs rounded-xl border border-stone-700 transition flex items-center gap-1">
-                <span>Mở trên TradingView</span> <span>↗</span>
-              </a>
+              <a id="externalChartLink" href="https://www.okx.com/trade-spot/xaut-usdt" target="_blank" rel="noopener noreferrer" class="hidden"></a>
             </div>
           </div>
 
@@ -169,13 +167,11 @@
         <!-- Chart Attribution Footer -->
         <div class="bg-stone-950/80 px-3 py-1.5 border-t border-stone-800 flex items-center justify-between text-[11px] text-stone-400">
           <div class="flex items-center gap-2">
-            <span>Nguồn dữ liệu: <b>TradingView</b> (FXCM / OANDA)</span>
+            <span>Biểu đồ: <b id="chartFeedSourceLabel">MT5 Canvas · Xóm Trade</b></span>
             <span class="text-stone-600">|</span>
             <span id="chartActiveSymbolLabel" class="font-mono text-amber-300">EUR/USD (15M)</span>
           </div>
-          <a href="https://www.tradingview.com" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition font-medium">
-            TradingView.com ↗
-          </a>
+          <span class="text-[10px] text-emerald-400 font-mono">● Realtime Bid/Ask</span>
         </div>
 
       </div>
@@ -386,13 +382,12 @@
         Nền tảng không phải là sàn giao dịch, không cung cấp dịch vụ tài chính hay lời khuyên đầu tư.
       </p>
       <p class="text-[10px] text-stone-400 pt-1">
-        Chart được nhúng chính thức từ <a href="https://www.tradingview.com" target="_blank" rel="noopener noreferrer" class="text-stone-300 underline hover:text-amber-400">TradingView</a>. Toàn bộ quyền sở hữu trí tuệ thuộc về các bên liên quan.
+        Chart hiển thị giá tham khảo cho cộng đồng Xóm Trade; không phải khuyến nghị đầu tư tài chính.
       </p>
     </div>
   </footer>
 
   <!-- Scripts -->
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=mt5-v1"></script>
 </body>
 </html>

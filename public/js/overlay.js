@@ -1,7 +1,7 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.9';
+import { createHall } from './hall.js?v=hang-rong-v5.11';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
@@ -9,6 +9,7 @@ import { musicURL } from './music-files.js?v=hang-rong-v2.0';
 import { createVoiceEngine } from './voice-engine.js?v=voice-queue-v3.7';
 import { resolveWsUrl } from './ws-url.js';
 import { pickButAppearance, BUT_CONTACT_DISPLAY } from './but-lines.js?v=but-v4';
+import { Mt5ChartRenderer } from './mt5-chart.js?v=mt5-v4';
 
 const $ = id => document.getElementById(id);
 const preview = location.pathname === '/preview';
@@ -46,6 +47,8 @@ renderRitualBoard($('ritualTiers'));
 // exist before the first layout pass.
 let currentOverlaySymbol = '';
 let currentOverlayTimeframe = '';
+let currentChartMode = 'mt5-dark';
+let mt5Chart = null;
 let lastServerChartKey = '';
 let currentChartRatio = 'auto'; // 'auto' | 'standard' | 'cinema'
 // Scale up compact TradingView viewport proportionally so candlesticks,
@@ -66,7 +69,8 @@ const replayableOverlayEvents = new Set([
   'tug_state_broadcast', 'tug_result_broadcast', 'wheel_result_broadcast',
   'siren_alert_broadcast', 'siren_resolved_broadcast', 'breaking_news_broadcast',
   'street_comedy_broadcast', 'trader_legend_broadcast', 'trader_walk_in',
-  'but_visit_broadcast', 'thousand_likes_broadcast', 'new_follower_broadcast'
+  'but_visit_broadcast', 'thousand_likes_broadcast', 'new_follower_broadcast',
+  'candle_duel_result', 'market_pulse_broadcast', 'heart_milestone_broadcast'
 ]);
 
 function acceptOverlayEvent(msg) {
@@ -115,10 +119,13 @@ function dispatchRealtimeEvent(msg) {
   else if (msg.type === 'breaking_news_broadcast') showBreakingNews(msg.data);
   else if (msg.type === 'thousand_likes_broadcast') handleThousandLikesCelebration(msg.data);
   else if (msg.type === 'new_follower_broadcast') handleNewFollowerCelebration(msg.data);
-  else if (msg.type === 'street_comedy_broadcast') triggerStreetComedy(msg.data?.scenario || msg.data?.type);
+  else if (msg.type === 'street_comedy_broadcast') triggerStreetComedy(msg.data || msg.type);
   else if (msg.type === 'trader_legend_broadcast') triggerLegendProclamation(msg.data?.legend || msg.data);
   else if (msg.type === 'trader_walk_in') triggerTraderWalkIn(msg.data);
   else if (msg.type === 'but_visit_broadcast') triggerButVisit(msg.data);
+  else if (msg.type === 'candle_duel_result') handleCandleDuelResult(msg.data);
+  else if (msg.type === 'market_pulse_broadcast') handleMarketPulse(msg.data);
+  else if (msg.type === 'heart_milestone_broadcast') handleHeartMilestone(msg.data);
   // Receipt is sent only after the local visual handler has started. This lets
   // the remote controller distinguish “request reached server” from “OBS has
   // actually received and begun showing the command”.
@@ -275,7 +282,7 @@ window.addEventListener('message', e => {
     updateOverlayTradingView(currentOverlaySymbol || 'OANDA:XAUUSD', e.data.tf || '15', true);
   }
   if (e.data?.type === 'trigger-street-comedy') {
-    triggerStreetComedy(e.data.scenario);
+    triggerStreetComedy(e.data);
   }
   if (e.data?.type === 'trigger-legend-proclamation') {
     triggerLegendProclamation(e.data.legend);
@@ -680,6 +687,24 @@ function render(s) {
   $('rankingTitle').textContent = s.hall?.mode === 'demo' ? 'TOP MÔ PHỎNG' : 'Tấm lòng thành';
   $('ritualBoard').hidden = !s.config.showRitualBoard;
   $('ranking').hidden = !s.config.showLeaderboard;
+  const tugArenaEl = $('tugArena');
+  if (tugArenaEl) {
+    const nextTugHidden = s.config.showTugArena === false;
+    if (tugArenaEl.hidden !== nextTugHidden) {
+      tugArenaEl.hidden = nextTugHidden;
+      autoAdjustChartAspect();
+    }
+  }
+  const fomoStripEl = $('fomoHookStrip');
+  if (fomoStripEl) {
+    const nextFomoHidden = s.config?.autoFeatures?.fomoBar === false;
+    const duelChip = $('fomoDuelChip');
+    if (duelChip) duelChip.hidden = s.config?.autoFeatures?.candleDuel === false;
+    if (fomoStripEl.hidden !== nextFomoHidden) {
+      fomoStripEl.hidden = nextFomoHidden;
+      autoAdjustChartAspect();
+    }
+  }
   $('sessionTotal').textContent = s.hall?.mode === 'demo' ? 'Xóm Trade mô phỏng' : `${s.hall?.totalCoins.toLocaleString('vi-VN') || 0} xu trong phiên`;
   hall.render(s.hall);
   const totalReal = s.hall?.totalParticipants || 0;
@@ -763,10 +788,11 @@ function render(s) {
   updateMusic();
   const serverChartSymbol = s.config.chartSymbol || 'OANDA:XAUUSD';
   const serverChartTf = s.config.chartTimeframe || '15';
-  const serverChartKey = `${serverChartSymbol}:${serverChartTf}`;
+  const serverChartMode = s.config.chartMode || 'mt5-dark';
+  const serverChartKey = `${serverChartSymbol}:${serverChartTf}:${serverChartMode}`;
   if (serverChartKey !== lastServerChartKey) {
     lastServerChartKey = serverChartKey;
-    updateOverlayTradingView(serverChartSymbol, serverChartTf);
+    updateOverlayTradingView(serverChartSymbol, serverChartTf, false, serverChartMode);
   }
 }
 
@@ -779,58 +805,73 @@ function autoAdjustChartAspect() {
   board.classList.toggle('sharp-ultra', isUltraSharp);
   board.classList.toggle('ratio-cinema', currentChartRatio === 'cinema');
   board.classList.toggle('ratio-standard', currentChartRatio === 'standard');
+  board.dataset.chartMode = currentChartMode;
 
+  const fomoStrip = $('fomoHookStrip');
+  const fomoVisible = fomoStrip ? !fomoStrip.hidden : (state?.config?.autoFeatures?.fomoBar !== false);
+  const fomoH = fomoVisible ? 44 : 0;
   const boardHeight = currentChartRatio === 'cinema'
     ? 740
     : currentChartRatio === 'standard'
       ? 620
-      : 700;
+      : (fomoVisible ? 668 : 700);
   board.style.height = `${boardHeight}px`;
 
+  const isTvMode = currentChartMode === 'tradingview';
   const compactViewport = innerWidth < 700 || (innerHeight / Math.max(innerWidth, 1)) > 1.35;
-  const chartZoom = compactViewport
-    ? (isUltraSharp ? 2.25 : 1.75)
-    : (isUltraSharp ? 2.0 : 1.55);
+  const chartZoom = !isTvMode
+    ? 1
+    : compactViewport
+      ? (isUltraSharp ? 2.25 : 1.75)
+      : (isUltraSharp ? 2.0 : 1.55);
   board.style.setProperty('--chart-zoom', String(chartZoom));
 
   const boardTop = 74;
-  const tugTop = boardTop + boardHeight + 10;
+  if (fomoStrip) fomoStrip.style.top = `${boardTop + boardHeight + 8}px`;
+  const tugTop = boardTop + boardHeight + 10 + fomoH;
   const tugHeight = 148;
-  const panelTop = tugTop + tugHeight + 10;
   const tugArena = $('tugArena');
+  const tugVisible = tugArena ? !tugArena.hidden : (state?.config?.showTugArena !== false);
+  const panelTop = tugVisible ? (tugTop + tugHeight + 10) : (boardTop + boardHeight + 12 + fomoH);
   const ritualBoard = document.querySelector('.ritual-board');
   const rankingBoard = $('ranking') || document.querySelector('.ranking');
   if (tugArena) tugArena.style.top = `${tugTop}px`;
   if (ritualBoard) ritualBoard.style.top = `${panelTop}px`;
   if (rankingBoard) rankingBoard.style.top = `${panelTop}px`;
+  const theaterStage = $('comedyTheaterStage');
+  if (theaterStage) {
+    theaterStage.style.top = `${boardTop}px`;
+    theaterStage.style.height = `${boardHeight}px`;
+  }
 
   if (chip) {
-    const modeLabel = currentChartRatio === 'cinema'
-      ? 'MỞ RỘNG'
-      : currentChartRatio === 'standard'
-        ? 'TIÊU CHUẨN'
-        : 'TỰ CÂN ĐỐI';
-    chip.textContent = `🔍 ${chartZoom.toFixed(2)}× · ${modeLabel}`;
+    chip.textContent = currentChartMode === 'obs-transparent'
+      ? '🪟 OBS TRONG SUỐT'
+      : currentChartMode === 'tradingview'
+        ? `🔍 ${chartZoom.toFixed(2)}× · TRADINGVIEW`
+        : currentChartMode === 'mt5-classic'
+          ? '📊 MT5 CỔ ĐIỂN · BID/ASK'
+          : '📊 MT5 LIVE · BID/ASK';
   }
-  // The flex column owns this height: this prevents a few-pixel downward
-  // overflow when the board header or border is scaled by OBS.
   tvFrame.style.height = 'auto';
 }
 
 function setChartRatio(ratio = 'auto') {
   currentChartRatio = ratio;
   autoAdjustChartAspect();
+  mt5Chart?.draw?.();
 }
 
 function setChartSharpness(sharp = true) {
   isUltraSharp = sharp;
   autoAdjustChartAspect();
+  mt5Chart?.draw?.();
 }
 
 window.setChartRatio = setChartRatio;
 window.setChartSharpness = setChartSharpness;
 
-function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = false) {
+function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = false, chartMode = currentChartMode) {
   const container = $('tv_chart_container');
   if (!container) return;
 
@@ -851,36 +892,64 @@ function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = fa
     $('forexBoardTitle').textContent = `📺 ĐẠI MÀN CHIẾU NẾN · ${symbolNames[symbol] || symbol} (${tfText})`;
   }
 
+  const normalizedMode = chartMode || 'mt5-dark';
+  const modeChanged = currentChartMode !== normalizedMode;
+  currentChartMode = normalizedMode;
   autoAdjustChartAspect();
 
-  if (!force && currentOverlaySymbol === symbol && currentOverlayTimeframe === tf) {
-    if (container.querySelector('iframe')) return;
+  const brandMask = $('tvBrandMask');
+  if (brandMask) brandMask.hidden = normalizedMode !== 'tradingview';
+
+  if (
+    !force &&
+    !modeChanged &&
+    currentOverlaySymbol === symbol &&
+    currentOverlayTimeframe === tf &&
+    (normalizedMode === 'obs-transparent' || (normalizedMode === 'tradingview' ? container.querySelector('iframe') : mt5Chart))
+  ) {
+    return;
   }
   currentOverlaySymbol = symbol;
   currentOverlayTimeframe = tf;
 
-  // Omit &range= so TradingView renders its natural, zoomed-in candle density
-  // across all symbols and timeframes instead of cramming 1D–5D of bars in.
-  const chartFeedSymbol = symbol;
-  const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(chartFeedSymbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%23131722&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
-
-  const existingIframe = container.querySelector('iframe');
-  if (existingIframe) {
-    if (existingIframe.src !== directEmbedUrl) {
-      existingIframe.src = directEmbedUrl;
-    }
-  } else {
+  if (normalizedMode === 'obs-transparent') {
+    if (mt5Chart) { mt5Chart.destroy(); mt5Chart = null; }
     container.replaceChildren();
-    const iframe = document.createElement('iframe');
-    iframe.id = 'tv_widget_iframe';
-    iframe.src = directEmbedUrl;
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.style.border = '0';
-    iframe.style.display = 'block';
-    iframe.setAttribute('allowtransparency', 'true');
-    iframe.setAttribute('scrolling', 'no');
-    container.appendChild(iframe);
+    return;
+  }
+
+  if (normalizedMode === 'tradingview') {
+    if (mt5Chart) { mt5Chart.destroy(); mt5Chart = null; }
+    const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%23131722&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
+    const existingIframe = container.querySelector('iframe');
+    if (existingIframe) {
+      if (existingIframe.src !== directEmbedUrl) existingIframe.src = directEmbedUrl;
+    } else {
+      container.replaceChildren();
+      const iframe = document.createElement('iframe');
+      iframe.id = 'tv_widget_iframe';
+      iframe.src = directEmbedUrl;
+      iframe.style.width = '100%';
+      iframe.style.height = '100%';
+      iframe.style.border = '0';
+      iframe.style.display = 'block';
+      iframe.setAttribute('allowtransparency', 'true');
+      iframe.setAttribute('scrolling', 'no');
+      container.appendChild(iframe);
+    }
+    return;
+  }
+
+  if (mt5Chart) {
+    mt5Chart.setTheme(normalizedMode);
+    mt5Chart.setSymbolAndTimeframe(symbol, tf, force);
+  } else {
+    mt5Chart = new Mt5ChartRenderer(container, {
+      symbol,
+      timeframe: tf,
+      theme: normalizedMode,
+      interactive: false
+    });
   }
 }
 
@@ -1605,6 +1674,7 @@ function processNextTraderWalkIn() {
 const COMEDY_SCENARIOS = [
   {
     type: 'wife_chase',
+    title: 'PHIÊN XỬ TỘI NHỒI LỆNH X100',
     chaserName: 'Vợ Sư Tử',
     chaserEmoji: '👩‍🦰🧹',
     runnerName: 'Chồng Gồng Lỗ',
@@ -1614,10 +1684,22 @@ const COMEDY_SCENARIOS = [
     direction: 'rtl',
     particle: 'broom',
     sound: 'chicken',
-    actor: 'Vợ Sư Tử'
+    roles: [
+      { title: 'Bị cáo Gồng Lỗ', prop: '📉', voiceMode: 'male' },
+      { title: 'Chủ tọa Xóm Trade', prop: '⚖️', voiceMode: 'male' },
+      { title: 'Vợ Sư Tử Cầm Chổi', prop: '🧹', voiceMode: 'female' }
+    ],
+    voteLabels: ['Cho gồng thêm 5p', 'Tịch thu ví vợ giữ'],
+    beats: [
+      { actor: 2, chase: '', text: 'Bắt quả tang {A} giấu quỹ đen nhồi vàng x100 không cắt lỗ hả?!', crowd: ['Trời ơi {A} toang rồi!', 'Giấu quỹ đen kìa anh em!', 'Cất cái điện thoại lẹ {A} ơi!'] },
+      { actor: 0, chase: 'chase-right', text: 'Vợ ơi bình tĩnh! Nến sắp rút chân rồi, cho anh gồng nốt cây M15 này thôi!', crowd: ['Chạy vòng quanh sạp trà đá mau!', 'Cố lên {A}, nến xanh đang nhú!', 'Haha chạy rớt dép luôn kìa!'] }
+    ],
+    verdictWin1: 'Hội đồng Xóm Trade biểu quyết tha bổng {A} thêm năm phút gồng về bờ, cả xóm vỗ tay!',
+    verdictWin2: 'Tòa tuyên phạt {A} giao mật khẩu ví cho {C} giữ một tuần chống táy máy!'
   },
   {
     type: 'chicken_dog',
+    title: 'ĐẠI NÁO ĐÀN GÀ CẦU NẾN',
     chaserName: 'Chó Vàng Đu Đỉnh',
     chaserEmoji: '🐕💨',
     runnerName: 'Đàn Gà Cháy Lệnh',
@@ -1627,10 +1709,22 @@ const COMEDY_SCENARIOS = [
     direction: 'ltr',
     particle: 'chicken',
     sound: 'chicken',
-    actor: 'Bác Ba Chợ Lớn'
+    roles: [
+      { title: 'Gà Cầu Nến Xanh', prop: '🐔', voiceMode: 'male' },
+      { title: 'Trưởng Thôn Soi Chart', prop: '🕯️', voiceMode: 'male' },
+      { title: 'Chó Vàng Đu Đỉnh', prop: '🐕', voiceMode: 'female' }
+    ],
+    voteLabels: ['Thắp thêm nhang xanh', 'Cắt lỗ chạy lấy người'],
+    beats: [
+      { actor: 2, chase: '', text: 'Gâu gâu! Ai xúi {A} gáy sớm lúc nến chưa đóng cửa làm sập cả đàn vậy?!', crowd: ['Lông gà bay ngập phố rồi!', 'Tại {A} gáy sớm đó!', 'Cẩn thận cá mập rình sau lưng!'] },
+      { actor: 0, chase: 'chase-left', text: 'Cục tác oan quá! Tôi chỉ vừa khấn nhẹ mà {C} sủa giật cả cây nến H1!', crowd: ['Ai cứu con gà kia với!', 'Khấn nhầm hướng Gấu rồi ông ơi!', 'Hội dưới xóm cười té ghế!'] }
+    ],
+    verdictWin1: 'Trưởng thôn {B} chốt kèo thắp ba nén nhang hương trầm giúp {A} và cả xóm đổi vận xanh!',
+    verdictWin2: 'Biểu quyết thông qua: phạt {A} úp mặt vào bảng nến chờ đúng tín hiệu mới được gáy!'
   },
   {
     type: 'tea_debt',
+    title: 'PHIÊN TÒA SẠP TRÀ ĐÁ 15K',
     chaserName: 'Bà Chủ Quán Nước',
     chaserEmoji: '👵🩴',
     runnerName: 'Thánh All-in',
@@ -1640,10 +1734,22 @@ const COMEDY_SCENARIOS = [
     direction: 'rtl',
     particle: 'slipper',
     sound: 'slapstick_run',
-    actor: 'Bà Bảy Trà Đá'
+    roles: [
+      { title: 'Thánh All-in Ghi Sổ', prop: '🍵', voiceMode: 'male' },
+      { title: 'Trọng Tài Bàn Cờ', prop: '🥢', voiceMode: 'male' },
+      { title: 'Bà Bảy Chủ Quán', prop: '🩴', voiceMode: 'female' }
+    ],
+    voteLabels: ['Cho ghi nợ tới tối', 'Rút dép truy thu liền'],
+    beats: [
+      { actor: 2, chase: '', text: 'Ối làng nước ơi! Ông {A} ngồi soi chart từ sáng uống ba ấm trà đá rồi định chuồn à?!', crowd: ['15 nghìn cũng khất là sao!', 'Bà Bảy cầm dép tổ ong rồi!', 'Cả xóm ra làm chứng kìa!'] },
+      { actor: 0, chase: 'chase-right', text: 'Bà Bảy cho con khất tới lúc vàng phá đỉnh, lát chốt lời con bao trà đá cả xóm luôn!', crowd: ['Hứa lèo quen mặt nha {A}!', 'Lát xanh thật nhớ khao đó!', 'Né chiếc dép bay kìa trời!'] }
+    ],
+    verdictWin1: 'Trọng tài {B} bảo lãnh cho {A} ghi sổ tới cuối phiên tối nay, cả xóm làm chứng!',
+    verdictWin2: 'Bà Bảy {C} thắng áp đảo! Phạt {A} ngồi rửa ly trà đá bù công soi nến miễn phí!'
   },
   {
     type: 'modem_rescue',
+    title: 'BIỆT ĐỘI RÚT PHÍCH WI-FI',
     chaserName: 'Kỹ Thuật Viễn Thông',
     chaserEmoji: '👨‍🔧🔌',
     runnerName: 'Trader Nghiện Cào Phím',
@@ -1653,7 +1759,68 @@ const COMEDY_SCENARIOS = [
     direction: 'ltr',
     particle: 'zap',
     sound: 'dog_bark',
-    actor: 'Anh Ba Cáp Quang'
+    roles: [
+      { title: 'Trader Cào Phím 24/7', prop: '⌨️', voiceMode: 'male' },
+      { title: 'Tổng Chỉ Huy Xóm', prop: '🛡️', voiceMode: 'female' },
+      { title: 'Kỹ Thuật Cắt Cáp', prop: '🔌', voiceMode: 'male' }
+    ],
+    voteLabels: ['Cắm lại 4G cào tiếp', 'Rút phích bảo vệ ví'],
+    beats: [
+      { actor: 2, chase: '', text: 'Báo động! {A} đang định vào mười lệnh liên hoàn lúc tin nóng, tôi mang kìm tới cắt cáp cứu ví!', crowd: ['Cắt lẹ anh ơi!', 'Đừng để {A} bấm chuột nữa!', 'Mạng lag là cứu cánh đó!'] },
+      { actor: 0, chase: 'chase-left', text: 'Khoan đã {C}! Tay tôi tự bấm chứ tôi không có muốn đâu, thả dây mạng ra!', crowd: ['Tay nhanh hơn não rồi!', 'Giữ chặt bàn phím của {A} lại!', 'Rút nguồn là phương pháp tối thượng!'] }
+    ],
+    verdictWin1: 'Cộng đồng chiều lòng cho {A} thử một lệnh siêu nhỏ 0.01 lot đặt stop-loss đàng hoàng!',
+    verdictWin2: 'Toàn xóm đồng thuận rút phích cắm mười lăm giây, giữ an toàn tài khoản cho {A}!'
+  },
+  {
+    type: 'court_sl',
+    title: 'XÉT XỬ TỘI BỎ STOP-LOSS',
+    chaserName: 'Bao Công Xóm Trade',
+    chaserEmoji: '⚖️👨‍⚖️',
+    runnerName: 'Tay Kim Cương Mõm',
+    runnerEmoji: '💎😅',
+    dialogue: 'Người đâu! Đưa kẻ chuyên xóa stop-loss lúc nến đảo chiều ra đối chất!',
+    shout: 'Khai thật đi! Lúc gồng âm sao tay không run mà lúc lời hai pip đã chốt?! ⚖️💥',
+    direction: 'rtl',
+    particle: 'zap',
+    sound: 'slapstick_run',
+    roles: [
+      { title: 'Bị Cáo Xóa SL', prop: '🩹', voiceMode: 'male' },
+      { title: 'Bao Công Phố Trade', prop: '⚖️', voiceMode: 'male' },
+      { title: 'Công Tố Viên', prop: '📜', voiceMode: 'female' }
+    ],
+    voteLabels: ['Giảm án cho cơ hội', 'Phạt gõ 100 lần SL'],
+    beats: [
+      { actor: 2, chase: '', text: 'Trình công đường! {A} vừa thấy giá chạm gần chốt lỗ liền lén tay kéo đi chỗ khác!', crowd: ['Quen quá quen luôn!', 'Bị bắt bài tẩy rồi {A} ơi!', 'Kéo SL đi xa là bài ruột xóm mình!'] },
+      { actor: 0, chase: 'chase-right', text: 'Oan cho bị cáo! Tại con chuột nó trượt chứ tôi tuyệt đối tôn trọng kỷ luật thị trường!', crowd: ['Đổ thừa con chuột kìa haha!', 'Con chuột này chắc biết gồng lỗ!', 'Phạt ly trà chanh công đường đi!'] }
+    ],
+    verdictWin1: 'Bao Công {B} xét thấy {A} thành khẩn, tạm tha với điều kiện nhắc cả xóm đặt SL!',
+    verdictWin2: 'Công đường tuyên y án: {A} phải thề từ nay đặt stop-loss ngay khi vừa mở lệnh!'
+  },
+  {
+    type: 'teahouse_audit',
+    title: 'SAO KÊ KÈO MÕM XÓM TRADE',
+    chaserName: 'Thanh Tra Lịch Sử',
+    chaserEmoji: '🔍📋',
+    runnerName: 'Thầy Phán Đỉnh Đáy',
+    runnerEmoji: '🧙‍♂️💨',
+    dialogue: 'Mở lịch sử lệnh thật ra đây! Ai hô ăn trăm pip mỗi ngày mau trình sao kê!',
+    shout: 'Bắt được rồi! Tài khoản toàn đánh demo mà đi phán kèo như thần! 🔍💥',
+    direction: 'ltr',
+    particle: 'coin',
+    sound: 'chicken',
+    roles: [
+      { title: 'Thầy Phán Kèo Mõm', prop: '🎩', voiceMode: 'male' },
+      { title: 'Ông Bụt Kiểm Toán', prop: '🔍', voiceMode: 'male' },
+      { title: 'Fan Bóc Phốt', prop: '📢', voiceMode: 'female' }
+    ],
+    voteLabels: ['Tin thầy thêm lần nữa', 'Chụp ảnh lịch sử liền'],
+    beats: [
+      { actor: 2, chase: '', text: 'Bớ người ta! {A} sáng giờ khoe thắng đậm mà lúc kiểm tra lại bật nhầm ví demo!', crowd: ['Úi dồi ôi lộ tẩy rồi!', 'Demo thì ai chả thành tỷ phú!', 'Mời thầy {A} lên giải trình!'] },
+      { actor: 0, chase: 'chase-left', text: 'Khụ khụ! Đánh thử demo để giữ tâm bất biến giữa dòng đời biến động thôi mà {C}!', crowd: ['Lý do quá thuyết phục luôn!', 'Cười xỉu với văn của {A}!', 'Thầy bẻ lái gắt hơn vàng ra tin!'] }
+    ],
+    verdictWin1: 'Ông Bụt {B} ghi nhận sự hài hước của {A}, nhắc nhẹ anh em xem bio nếu muốn hoàn phí thật!',
+    verdictWin2: 'Hội đồng {B} chốt phạt {A} kể một chuyện cười làm dịu tâm lý cho cả xóm đang soi nến!'
   }
 ];
 
@@ -1697,22 +1864,271 @@ const TRADER_LEGENDS = [
 ];
 
 let comedyTimeout = null;
+let grandComedyTimers = [];
+let grandComedyCountdownInterval = null;
 let isComedyRunning = false;
+let activeComedyVote = { active: false, left: 0, right: 0 };
 
-function triggerStreetComedy(typeName = null) {
-  const layer = $('streetComedyLayer');
-  const track = $('comedyTrack');
-  if (!layer || !track) return;
+function fillComedyTemplate(str, cast) {
+  return String(str || '')
+    .replace(/\{A\}/g, cast[0]?.name || 'Trader A')
+    .replace(/\{B\}/g, cast[1]?.name || 'Trưởng Thôn')
+    .replace(/\{C\}/g, cast[2]?.name || 'Bà Bảy');
+}
 
-  // Clear previous comedy animation immediately so clicking always plays!
+function updateComedyVoteUI() {
+  const leftEl = $('theaterVoteLeftCount');
+  const rightEl = $('theaterVoteRightCount');
+  const fillEl = $('theaterVoteFillLeft');
+  if (leftEl) leftEl.textContent = String(activeComedyVote.left);
+  if (rightEl) rightEl.textContent = String(activeComedyVote.right);
+  const total = activeComedyVote.left + activeComedyVote.right;
+  const pct = total > 0 ? Math.max(12, Math.min(88, Math.round((activeComedyVote.left / total) * 100))) : 50;
+  if (fillEl) fillEl.style.width = `${pct}%`;
+}
+
+function applyComedyVote(side, nickname = '') {
+  if (!activeComedyVote.active) return;
+  if (Number(side) === 1) activeComedyVote.left += 1;
+  else if (Number(side) === 2) activeComedyVote.right += 1;
+  else return;
+  updateComedyVoteUI();
+  try {
+    if (particles && typeof particles.spawnComedyBursts === 'function') {
+      particles.spawnComedyBursts('coin', Number(side) === 1 ? 300 : 780, 620, 8);
+    }
+  } catch {}
+  if (nickname) {
+    const strip = $('theaterDialogueStrip');
+    if (strip && !strip.dataset.lockedVerdict) {
+      strip.textContent = `📣 ${nickname} vừa gõ ${side} bênh Phe ${side === 1 ? '1' : '2'}!`;
+    }
+  }
+}
+
+function clearGrandComedyState() {
   if (comedyTimeout) {
     clearTimeout(comedyTimeout);
     comedyTimeout = null;
   }
+  grandComedyTimers.forEach(t => clearTimeout(t));
+  grandComedyTimers = [];
+  if (grandComedyCountdownInterval) {
+    clearInterval(grandComedyCountdownInterval);
+    grandComedyCountdownInterval = null;
+  }
+  activeComedyVote.active = false;
   isComedyRunning = false;
+
+  const chartBoard = $('forexChartBoard');
+  if (chartBoard) chartBoard.classList.remove('chart-comedy-paused');
+  const theaterStage = $('comedyTheaterStage');
+  if (theaterStage) theaterStage.hidden = true;
+  const strip = $('theaterDialogueStrip');
+  if (strip) delete strip.dataset.lockedVerdict;
+
+  hall.setComedyStageState?.([], false);
+  syncSpotlightFocus?.();
+  const layer = $('streetComedyLayer');
+  const track = $('comedyTrack');
+  const banner = $('comedyTopBanner');
+  if (track) track.replaceChildren();
+  if (banner) banner.hidden = true;
+  if (layer) layer.hidden = true;
+}
+
+function runMergedTheaterComedy(scenario, hideChartMs = 18500) {
+  const theaterStage = $('comedyTheaterStage');
+  const chartBoard = $('forexChartBoard');
+  const castRow = $('theaterCastRow');
+  if (!theaterStage || !castRow) return false;
+
+  const durationMs = Math.max(12000, Math.min(28000, Number(hideChartMs) || 18500));
+  isComedyRunning = true;
+
+  // Pause/fade chart smoothly without unmounting Mt5ChartRenderer
+  if (chartBoard) chartBoard.classList.add('chart-comedy-paused');
+  theaterStage.hidden = false;
+  theaterStage.removeAttribute('hidden');
+  syncSpotlightFocus?.();
+
+  const titleEl = $('theaterTitle');
+  const countEl = $('theaterCountdown');
+  const voteLeftLabel = $('theaterVoteLeftLabel');
+  const voteRightLabel = $('theaterVoteRightLabel');
+  const stripEl = $('theaterDialogueStrip');
+
+  const cast = typeof hall?.getComedyCast === 'function'
+    ? hall.getComedyCast(3)
+    : [
+        { seatIndex: 22, rank: 23, name: 'Ẩn Sĩ Trader', avatar: '', variant: 12, coins: 0, isAmbient: true },
+        { seatIndex: 26, rank: 27, name: 'Gà Cầu Nến', avatar: '', variant: 15, coins: 0, isAmbient: true },
+        { seatIndex: 19, rank: 20, name: 'Bác Ba Phi', avatar: '', variant: 13, coins: 0, isAmbient: true }
+      ];
+  hall.setComedyStageState?.(cast.map(c => c.seatIndex), true);
+  hall.setMood?.('comedy', durationMs);
+
+  activeComedyVote = { active: true, left: 1, right: 1 };
+  updateComedyVoteUI();
+  if (titleEl) titleEl.textContent = scenario.title || 'SÂN KHẤU XÓM TRADE';
+  if (voteLeftLabel) voteLeftLabel.textContent = scenario.voteLabels?.[0] || 'Phe 1';
+  if (voteRightLabel) voteRightLabel.textContent = scenario.voteLabels?.[1] || 'Phe 2';
+
+  let remainingSec = Math.ceil(durationMs / 1000);
+  if (countEl) countEl.textContent = `⏱ Chart mở lại sau ${remainingSec}s`;
+  grandComedyCountdownInterval = setInterval(() => {
+    remainingSec = Math.max(0, remainingSec - 1);
+    if (countEl) countEl.textContent = remainingSec > 0 ? `⏱ Chart mở lại sau ${remainingSec}s` : '📊 Đang mở lại chart...';
+  }, 1000);
+
+  // Render all 3 real #hall character sprites on the upper theater stage
+  castRow.className = 'theater-cast-row';
+  castRow.replaceChildren();
+  const actorSlots = cast.map((actor, idx) => {
+    const role = scenario.roles?.[idx] || { title: 'Cư Dân Xóm', prop: '🎭', voiceMode: 'male' };
+    const slotEl = document.createElement('div');
+    slotEl.className = 'theater-actor-slot';
+
+    const bubbleEl = document.createElement('div');
+    bubbleEl.className = 'theater-speech-bubble';
+
+    const stageWrap = document.createElement('div');
+    stageWrap.className = 'theater-actor-stage';
+    const propEl = document.createElement('span');
+    propEl.className = 'theater-actor-prop';
+    propEl.textContent = role.prop || '🎭';
+    const sprite = createPose(3, 200, actor.variant);
+    sprite.classList.add('active');
+    stageWrap.append(sprite, propEl);
+
+    const badgeEl = document.createElement('div');
+    badgeEl.className = 'theater-actor-badge';
+    const avEl = document.createElement('span');
+    avEl.className = 'theater-actor-avatar';
+    avEl.textContent = (actor.name || 'T').slice(0, 1).toUpperCase();
+    if (actor.avatar) {
+      try {
+        const img = new Image();
+        img.src = actor.avatar;
+        img.alt = '';
+        img.onerror = () => img.remove();
+        avEl.replaceChildren(img);
+      } catch {}
+    }
+    const metaEl = document.createElement('div');
+    metaEl.className = 'theater-actor-meta';
+    const nameStrong = document.createElement('strong');
+    nameStrong.textContent = actor.name;
+    const roleSmall = document.createElement('small');
+    roleSmall.textContent = role.title;
+    metaEl.append(nameStrong, roleSmall);
+    badgeEl.append(avEl, metaEl);
+
+    slotEl.append(bubbleEl, stageWrap, badgeEl);
+    castRow.appendChild(slotEl);
+    return { slotEl, bubbleEl, role, actor };
+  });
+
+  const focusBeat = (actorIdx, rawLine, crowdLines = [], chaseClass = '') => {
+    const line = fillComedyTemplate(rawLine, cast);
+    actorSlots.forEach((entry, i) => {
+      const isSpk = i === actorIdx;
+      entry.slotEl.classList.toggle('is-speaking', isSpk);
+      if (isSpk) {
+        entry.bubbleEl.textContent = line;
+        entry.slotEl.classList.add('has-line');
+      }
+    });
+    castRow.className = `theater-cast-row${chaseClass ? ` ${chaseClass}` : ''}`;
+    if (stripEl) stripEl.textContent = `${actorSlots[actorIdx]?.actor?.name || 'Diễn viên'}: "${line}"`;
+    try {
+      if (voiceEngine && typeof voiceEngine.speakComedyDialogue === 'function') {
+        voiceEngine.speakComedyDialogue(line, { voiceMode: actorSlots[actorIdx]?.role?.voiceMode || 'auto' });
+      }
+    } catch {}
+    if (crowdLines.length) {
+      hall.triggerCrowdComedy?.(crowdLines.map(l => fillComedyTemplate(l, cast)));
+    }
+  };
+
+  // Beat 1 (t=0): Opening challenge + upward crowd wave from #hall below
+  const b0 = scenario.beats?.[0];
+  if (b0) {
+    focusBeat(b0.actor, b0.text, b0.crowd, b0.chase);
+    try { tone(scenario.sound || 'slapstick_run'); } catch {}
+  }
+
+  // Ambient viewer vote nudge so bar feels alive even before real chat votes arrive
+  grandComedyTimers.push(setTimeout(() => {
+    applyComedyVote(Math.random() < 0.5 ? 1 : 2);
+  }, 3400));
+
+  // Beat 2 (t=5.8s): Counter-argument / sprint across stage + second crowd wave
+  const b1 = scenario.beats?.[1];
+  if (b1) {
+    grandComedyTimers.push(setTimeout(() => {
+      focusBeat(b1.actor, b1.text, b1.crowd, b1.chase || 'chase-right');
+      try {
+        tone(scenario.sound || 'chicken');
+        if (particles && typeof particles.spawnComedyBursts === 'function') {
+          particles.spawnComedyBursts(scenario.particle || 'coin', 540, 440, 22);
+        }
+      } catch {}
+    }, 5800));
+  }
+
+  // Beat 3 (t=11.6s): Host/Moderator delivers verdict shaped by live 1/2 vote
+  grandComedyTimers.push(setTimeout(() => {
+    const win1 = activeComedyVote.left >= activeComedyVote.right;
+    const verdictRaw = win1 ? scenario.verdictWin1 : scenario.verdictWin2;
+    if (stripEl) stripEl.dataset.lockedVerdict = '1';
+    focusBeat(1, verdictRaw || scenario.shout, [
+      'Hoan hô Xóm Trade xử quá chuẩn!',
+      'Tới giờ quay lại soi nến MT5 rồi!',
+      'Phán quyết đi vào lòng đất luôn haha!'
+    ], '');
+    hall.setMood('celebrate', 5000);
+    try {
+      tone('gong');
+      if (particles && typeof particles.spawnComedyBursts === 'function') {
+        particles.spawnComedyBursts('coin', 540, 380, 26);
+      }
+    } catch {}
+  }, 11600));
+
+  comedyTimeout = setTimeout(() => {
+    clearGrandComedyState();
+  }, durationMs);
+  return true;
+}
+
+let lastComedyLaunchAt = 0;
+let lastComedyKey = '';
+function triggerStreetComedy(payloadOrType = null) {
+  const isObj = typeof payloadOrType === 'object' && payloadOrType !== null;
+  if (isObj && payloadOrType.automatic && state?.config?.autoFeatures?.comedy === false) return;
+  const typeName = isObj ? (payloadOrType.scenario || payloadOrType.type) : payloadOrType;
+  const nowMs = Date.now();
+  const dedupKey = String(typeName || 'random');
+  if (isComedyRunning && dedupKey === lastComedyKey && (nowMs - lastComedyLaunchAt) < 400) return;
+  lastComedyLaunchAt = nowMs;
+  lastComedyKey = dedupKey;
+  const useGrandStage = isObj ? payloadOrType.grandStage !== false : true;
+  const hideChartMs = isObj ? (Number(payloadOrType.hideChartMs) || 18500) : 18500;
+
+  clearGrandComedyState();
 
   const scenario = COMEDY_SCENARIOS.find(s => s.type === typeName) ||
     COMEDY_SCENARIOS[Math.floor(Math.random() * COMEDY_SCENARIOS.length)];
+
+  if (useGrandStage && runMergedTheaterComedy(scenario, hideChartMs)) {
+    return;
+  }
+
+  // Fallback compact street runner track when grandStage:false is requested
+  const layer = $('streetComedyLayer');
+  const track = $('comedyTrack');
+  if (!layer || !track) return;
 
   isComedyRunning = true;
   hall.setMood('comedy', 6400);
@@ -1721,7 +2137,6 @@ function triggerStreetComedy(typeName = null) {
   layer.style.display = 'block';
   track.replaceChildren();
 
-  // Populate top comic banner
   const banner = $('comedyTopBanner');
   const shoutEl = $('comedyBannerShout');
   const actorBadge = $('comedyActorBadge');
@@ -1759,13 +2174,11 @@ function triggerStreetComedy(typeName = null) {
 
   track.appendChild(runnerGroup);
 
-  // Audio effects
   try {
     tone(scenario.sound || 'slapstick_run');
     setTimeout(() => { try { tone(scenario.sound || 'chicken'); } catch {} }, 1200);
   } catch {}
 
-  // Particle bursts
   try {
     if (particles && typeof particles.spawnComedyBursts === 'function') {
       particles.spawnComedyBursts(scenario.particle, 540, 1380, 24);
@@ -1775,20 +2188,16 @@ function triggerStreetComedy(typeName = null) {
     }
   } catch {}
 
-  // Voice speech with lively slapstick comedic delivery (passing numeric pitch)
   try {
     if (voiceEngine && typeof voiceEngine.speakComedyDialogue === 'function') {
-      voiceEngine.speakComedyDialogue(scenario.shout, 1.15, 1.08);
+      voiceEngine.speakComedyDialogue(scenario.shout, { voiceMode: 'female' });
     }
   } catch (err) {
     console.warn('Voice comedy error:', err);
   }
 
   comedyTimeout = setTimeout(() => {
-    track.replaceChildren();
-    if (banner) banner.hidden = true;
-    layer.hidden = true;
-    isComedyRunning = false;
+    clearGrandComedyState();
   }, 6400);
 }
 
@@ -1916,13 +2325,7 @@ function shareLegendWhisper() {
 setTimeout(shareLegendWhisper, 45000);
 setInterval(shareLegendWhisper, 105000);
 
-// Autonomous periodic triggers for background street atmosphere
-setInterval(() => {
-  if (!document.hidden && state?.config?.autoFeatures?.comedy !== false) {
-    triggerStreetComedy();
-  }
-}, 65000 + Math.floor(Math.random() * 25000));
-
+// Automatic grand stage comedy (>10m) is orchestrated server-side via AmbientEngine (checking autoFeatures.comedy).
 setInterval(() => {
   if (!document.hidden && state?.config?.autoFeatures?.legend !== false) {
     triggerLegendProclamation();
@@ -2112,7 +2515,11 @@ async function connect() {
       }
 
       if (msg.type === 'street_comedy_broadcast') {
-        triggerStreetComedy(msg.data?.scenario || msg.data?.type);
+        triggerStreetComedy(msg.data);
+      }
+
+      if (msg.type === 'comedy_vote_broadcast') {
+        applyComedyVote(msg.data?.side, msg.data?.nickname);
       }
 
       if (msg.type === 'trader_legend_broadcast') {
@@ -2148,6 +2555,22 @@ async function connect() {
         viralState = msg.data;
         if (viralState?.tug) renderTugState(viralState.tug);
         if (viralState?.news?.ticker) renderTickerItems(viralState.news.ticker);
+      }
+
+      if (msg.type === 'engagement_state') {
+        renderEngagementState(msg.data);
+      }
+
+      if (msg.type === 'candle_duel_result') {
+        handleCandleDuelResult(msg.data);
+      }
+
+      if (msg.type === 'market_pulse_broadcast') {
+        handleMarketPulse(msg.data);
+      }
+
+      if (msg.type === 'heart_milestone_broadcast') {
+        handleHeartMilestone(msg.data);
       }
     } catch (err) {
       console.warn('WS message parse error:', err);
@@ -2226,12 +2649,242 @@ const profDogQuotes = [
   'GS. Cún: Trò bảo "Lần này sẽ khác", đúng rồi, lần này cháy nhanh gấp đôi lần trước! 💸',
   'GS. Cún: Nến rút chân thần thánh! May quá cá mập vừa nhả cho một nhịp hồi! 🚀'
 ];
+// ============================================================================
+// 7. Engagement Systems (FOMO Bar, Candle Duel 3m, Price-Aware Crowd & Spotlight)
+// ============================================================================
+let engagementSnapshot = null;
+let engagementSyncAt = Date.now();
+let hofToastTimer = null;
+let lastDuelUrgentBeepRound = '';
+
+function syncSpotlightFocus() {
+  const allowFocus = state?.config?.autoFeatures?.spotlightFocus !== false;
+  const hofOpen = !$('hallOfFameToast')?.hidden;
+  const theaterOpen = !$('comedyTheaterStage')?.hidden;
+  const sirenOpen = !$('sirenOverlay')?.hidden;
+  const wheelOpen = !$('wheelContainer')?.hidden;
+  document.body.classList.toggle('spotlight-focus', Boolean(allowFocus && (hofOpen || theaterOpen || sirenOpen || wheelOpen)));
+}
+
+function formatMmSs(totalSec) {
+  const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function renderEngagementState(data) {
+  if (!data) return;
+  engagementSnapshot = data;
+  engagementSyncAt = Date.now();
+
+  if (data.userBadges) {
+    hall.applyEngagementBadges?.(data.userBadges);
+  }
+  updateEngagementCountdowns();
+}
+
+function updateEngagementCountdowns() {
+  syncSpotlightFocus();
+  if (!engagementSnapshot) return;
+  const elapsedSec = Math.floor((Date.now() - engagementSyncAt) / 1000);
+  const duel = engagementSnapshot.duel;
+  if (duel) {
+    const leftSec = Math.max(0, (duel.timeLeftSec ?? 0) - elapsedSec);
+    const liveSpot = mt5Chart?.data?.bid || duel.currentPrice || duel.openPrice;
+    const diff = Number((liveSpot - duel.openPrice).toFixed(2));
+    const signStr = diff > 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2);
+    const votesEl = $('fomoDuelVotes');
+    const refEl = $('fomoDuelRef');
+    const timerEl = $('fomoDuelTimer');
+    const chipEl = $('fomoDuelChip');
+    if (votesEl) votesEl.textContent = `🟢${duel.greenCount || 0} vs 🔴${duel.redCount || 0}`;
+    if (refEl) refEl.textContent = `Mốc $${Number(duel.openPrice).toFixed(2)} (${signStr}) · Gõ XANH/ĐỎ`;
+    if (timerEl) timerEl.textContent = formatMmSs(leftSec);
+    const urgent = leftSec > 0 && leftSec <= 10;
+    if (chipEl) chipEl.classList.toggle('is-urgent', urgent);
+    if (urgent && lastDuelUrgentBeepRound !== `${duel.roundId}:${leftSec}` && leftSec <= 5) {
+      lastDuelUrgentBeepRound = `${duel.roundId}:${leftSec}`;
+      try { tone('wood-click'); } catch {}
+    }
+  }
+
+  const hearts = engagementSnapshot.hearts;
+  if (hearts) {
+    const left = Math.max(0, Number(hearts.left ?? 100));
+    const step = Math.max(1, Number(hearts.step || 100));
+    const pct = Math.max(0, Math.min(100, Math.round(((step - left) / step) * 100)));
+    const heartText = $('fomoHeartText');
+    const heartFill = $('fomoHeartFill');
+    if (heartText) heartText.textContent = left > 0 ? `💖 Còn ${left} tim nổ pháo` : '💖 Sắp nổ 100 tim!';
+    if (heartFill) heartFill.style.width = `${pct}%`;
+  }
+
+  const comEl = $('fomoComedyText');
+  if (comEl) {
+    if (isComedyRunning) {
+      comEl.textContent = '🎭 Sân khấu: Đang diễn!';
+    } else if (state?.config?.autoFeatures?.comedy === false) {
+      comEl.textContent = '🎭 Sân khấu: Đang tắt';
+    } else if (Number.isFinite(engagementSnapshot.nextComedySec)) {
+      const comLeft = Math.max(0, engagementSnapshot.nextComedySec - elapsedSec);
+      comEl.textContent = comLeft > 0 ? `🎭 Sân khấu: ~${formatMmSs(comLeft)}` : '🎭 Sân khấu: Sắp lên sóng!';
+    }
+  }
+}
+setInterval(updateEngagementCountdowns, 1000);
+
+function showHallOfFameToast(header, sub, cards = [], durationMs = 4200) {
+  const toast = $('hallOfFameToast');
+  const hEl = $('hofHeader');
+  const sEl = $('hofSub');
+  const cEl = $('hofCards');
+  if (!toast || !cEl) return;
+
+  if (hofToastTimer) clearTimeout(hofToastTimer);
+  if (hEl) hEl.textContent = header;
+  if (sEl) sEl.textContent = sub;
+  cEl.replaceChildren();
+  cards.forEach(item => {
+    const card = document.createElement('div');
+    card.className = `hof-card${item.funny ? ' funny' : ''}`;
+    const b = document.createElement('span');
+    b.className = 'hof-card-badge';
+    b.textContent = item.badge || '🏆';
+    const n = document.createElement('strong');
+    n.className = 'hof-card-name';
+    n.textContent = item.name || 'Khán giả';
+    const note = document.createElement('small');
+    note.className = 'hof-card-note';
+    note.textContent = item.note || '';
+    card.append(b, n, note);
+    cEl.appendChild(card);
+  });
+
+  toast.hidden = false;
+  toast.removeAttribute('hidden');
+  syncSpotlightFocus();
+  hofToastTimer = setTimeout(() => {
+    toast.hidden = true;
+    hofToastTimer = null;
+    syncSpotlightFocus();
+  }, durationMs);
+}
+
+function handleCandleDuelResult(res) {
+  if (!res) return;
+  if (state?.config?.autoFeatures?.candleDuel === false) return;
+  const diffStr = `${res.diff >= 0 ? '+' : ''}${Number(res.diff || 0).toFixed(2)}`;
+  const outcomeTag = res.outcome === 'green'
+    ? `🟢 ĐÓNG XANH ($${diffStr})`
+    : res.outcome === 'red'
+      ? `🔴 ĐÓNG ĐỎ ($${diffStr})`
+      : '⚖️ HÒA VỐN PHÉP MÀU';
+  const cards = [];
+  if (res.topWinner) {
+    cards.push({
+      badge: res.topWinner.badge || '👑 Thánh Nến',
+      name: res.topWinner.name,
+      note: `Chuỗi ${res.topWinner.streak} ván đúng liên tiếp · Nhận hào quang ghế!`
+    });
+  }
+  if (res.funnyLoser) {
+    cards.push({
+      funny: true,
+      badge: res.funnyLoser.badge || '🧯 Thánh Ngược Sóng',
+      name: res.funnyLoser.name,
+      note: `Đoán ngược ${res.funnyLoser.lossStreak} lần vẫn kiên cường gồng!`
+    });
+  }
+  if (!cards.length) {
+    cards.push({ badge: '🕯️ MỞ VÁN MỚI', name: 'Gõ XANH hoặc ĐỎ ngay!', note: 'Đoán đúng 2-3 ván nhận vương miện miễn phí!' });
+  }
+  showHallOfFameToast(
+    `🏆 BẢNG PHONG THẦN KÈO NẾN #${res.roundNumber || 1}`,
+    `${outcomeTag} · Mở $${Number(res.openPrice).toFixed(2)} → Đóng $${Number(res.closePrice).toFixed(2)}`,
+    cards,
+    4500
+  );
+  try {
+    tone(res.outcome === 'red' ? 'wood-click' : 'fanfare');
+    particles?.spawnComedyBursts?.('coin', 540, 420, 22);
+    hall.setMood?.(res.outcome === 'red' ? 'tense' : 'celebrate', 3800);
+    hall.triggerCrowdComedy?.([
+      res.outcome === 'green' ? 'Xanh rồi anh em ơi! 🟢' : 'Đỏ rực trời luôn! 🔴',
+      res.topWinner ? `Chúc mừng ${res.topWinner.name} đỉnh quá!` : 'Ván sau gỡ mạnh tay nha!',
+      res.funnyLoser ? `Chia buồn Thánh Ngược Sóng ${res.funnyLoser.name} haha!` : 'Gõ XANH/ĐỎ ván mới liền!'
+    ]);
+  } catch {}
+}
+
+function handleHeartMilestone(milestone) {
+  if (!milestone) return;
+  const cards = (milestone.topTappers || []).map((u, idx) => ({
+    badge: idx === 0 ? '💖 ĐẠI THẦN THẢ TIM' : idx === 1 ? '💛 TAY TIM BẠC' : '✨ TAY TIM ĐỒNG',
+    name: u.name,
+    note: `Đóng góp ${Number(u.count || 0).toLocaleString('vi-VN')} tim nhịp vừa qua!`
+  }));
+  if (!cards.length) {
+    cards.push({ badge: '🎉 CẢ XÓM ĐỒNG LÒNG', name: `${milestone.milestone} TIM!`, note: 'Cả phố tung hoa chúc mừng!' });
+  }
+  showHallOfFameToast(
+    `💖 CẢ XÓM CHẠM MỐC ${Number(milestone.milestone).toLocaleString('vi-VN')} TIM!`,
+    'Tất cả ghế Hàng Rong đồng loạt ăn mừng · Vận may Xanh Chọc Trời!',
+    cards,
+    4200
+  );
+  try {
+    tone('fanfare');
+    particles?.spawnComedyBursts?.('coin', 540, 520, 32);
+    hall.setMood?.('celebrate', 4200);
+    hall.triggerCrowdComedy?.([
+      'TO THE MOON CẢ XÓM ƠI! 🚀',
+      'VỀ BỜ CÙNG NHAU NÀO! 💖',
+      `${milestone.milestone} TIM QUÁ ĐỈNH! 🎉`,
+      'Bò Gấu hòa thuận phát tài!'
+    ]);
+    if (state?.config?.voiceEnabled !== false && voiceEngine?.speakComedyDialogue) {
+      voiceEngine.speakComedyDialogue(`Tuyệt vời! Cả Xóm Trade vừa chạm mốc ${milestone.milestone} tim cùng nhau, chúc toàn thể anh em xanh mướt về bờ!`, { voiceMode: 'female' });
+    }
+  } catch {}
+}
+
+function handleMarketPulse(pulse) {
+  if (!pulse || state?.config?.autoFeatures?.marketPulse === false) return;
+  const speech = $('tvChibiDogSpeech');
+  if (speech) speech.textContent = `GS. Cún: ${pulse.speech}`;
+  if (pulse.headline) addTickerItem(pulse.headline);
+  try {
+    hall.setMood?.(pulse.mood || 'social', 4500);
+    if (pulse.crowdLines?.length) hall.triggerCrowdComedy?.(pulse.crowdLines);
+    tone(pulse.kind === 'drop-down' ? 'broken-glass' : pulse.kind === 'spike-up' ? 'coin' : 'wood-click');
+    if (pulse.kind === 'spike-up') particles?.spawnComedyBursts?.('coin', 540, 460, 16);
+    if (state?.config?.voiceEnabled !== false && voiceEngine?.speakDog) {
+      voiceEngine.speakDog(pulse.speech);
+    }
+  } catch {}
+}
+
+setTimeout(() => {
+  fetch('/api/engagement/state', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => { if (d?.ok) renderEngagementState(d); })
+    .catch(() => {});
+}, 900);
+
 let profQuoteIndex = 0;
 function advanceProfDogQuote() {
   const speech = document.getElementById('tvChibiDogSpeech');
   if (speech) {
     profQuoteIndex = (profQuoteIndex + 1) % profDogQuotes.length;
-    speech.textContent = profDogQuotes[profQuoteIndex];
+    const liveBid = mt5Chart?.data?.bid || engagementSnapshot?.duel?.currentPrice;
+    if (profQuoteIndex % 3 === 0 && Number.isFinite(liveBid)) {
+      const duel = engagementSnapshot?.duel;
+      const openStr = duel ? ` (Mốc kèo M3: $${Number(duel.openPrice).toFixed(2)})` : '';
+      speech.textContent = `GS. Cún: Vàng đang ở $${Number(liveBid).toFixed(2)}${openStr} — anh em gõ XANH hoặc ĐỎ bắt nến nào!`;
+    } else {
+      speech.textContent = profDogQuotes[profQuoteIndex];
+    }
   }
 }
 setInterval(advanceProfDogQuote, 4500);

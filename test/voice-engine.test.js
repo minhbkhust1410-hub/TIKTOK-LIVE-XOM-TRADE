@@ -281,7 +281,8 @@ test('Vietnamese Voice Engine: 7. Stop & Aborted Audio Do Not Trigger Browser Fa
     assert.ok(overlayJs.includes('shouldSpeakCelebration'), 'Overlay must deduplicate social celebration TTS');
     assert.ok(overlayJs.includes('autoFeatures?.comedy'), 'Overlay comedy interval must respect autoFeatures.comedy');
     assert.ok(overlayJs.includes('autoFeatures?.legend'), 'Overlay legend interval must respect autoFeatures.legend');
-    assert.ok(overlayHtml.includes('overlay.js?v=hang-rong-v8.3'), 'overlay.html must bump overlay.js cache buster');
+    assert.ok(overlayHtml.includes('overlay.js?v=hang-rong-v8.12'), 'overlay.html must bump overlay.js cache buster');
+    assert.ok(adminHtml.includes('id="tugVisible"'), 'admin.html must include tugVisible toggle');
     assert.ok(overlayHtml.includes('id="butVisitLayer"'), 'overlay.html must render #butVisitLayer');
     assert.ok(!overlayHtml.includes('0866'), 'overlay.html must not expose phone number');
     assert.ok(!adminHtml.includes('id="butPhone"'), 'admin.html must not render phone input');
@@ -315,6 +316,52 @@ test('Vietnamese Voice Engine: 7. Stop & Aborted Audio Do Not Trigger Browser Fa
       grandText.includes('500') && (grandText.includes('ĐẠI LỄ PHONG THẦN') || grandText.includes('CHẤN ĐỘNG SÀN GIAO DỊCH')),
       '500+ xu gifts must use grand VIP appreciation'
     );
+    // Merged Grand Stage Comedy Theater (>10m schedule, chart pause & lower hall cast)
+    assert.ok(overlayHtml.includes('id="comedyTheaterStage"'), 'overlay.html must render #comedyTheaterStage');
+    assert.ok(overlayCss.includes('.forex-chart-board.chart-comedy-paused'), 'CSS must pause chart smoothly during comedy');
+    const hallJs = fs.readFileSync(path.join(rootDir, 'public', 'js', 'hall.js'), 'utf8');
+    assert.ok(hallJs.includes('getComedyCast') && hallJs.includes('triggerCrowdComedy'), 'hall.js must expose cast & crowd comedy helpers');
+    const { AmbientEngine } = await import('../src/ambient.js');
+    const tmpAmbient = new AmbientEngine({
+      options: { enabled: false },
+      viralEngine: { tug: { status: 'idle', getState: () => ({}) }, news: { flashNews: () => ({}) }, siren: { getState: () => ({ active: false }) } }
+    });
+    try {
+      assert.ok(tmpAmbient.nextShow.comedy - Date.now() >= 590000, 'Grand comedy auto-schedule must be > 10 minutes');
+      tmpAmbient.nextShow.comedy = 0;
+      const fired = tmpAmbient.runShow(Date.now());
+      assert.equal(fired?.type, 'auto_comedy');
+      assert.equal(fired?.payload?.grandStage, true);
+      assert.ok(fired?.payload?.hideChartMs >= 15000);
+    } finally {
+      tmpAmbient.close();
+    }
+
+    // Viewer retention features: Candle Duel M3, Free Badges, Heart Milestone, FOMO HUD & Price Pulse
+    assert.ok(overlayHtml.includes('id="fomoHookStrip"') && overlayHtml.includes('id="hallOfFameToast"'), 'overlay.html must render FOMO bar & Hall of Fame toast');
+    assert.match(overlayCss, /\.hall-of-fame-toast\s*\{[^}]*left:\s*0;\s*right:\s*0;[^}]*margin:\s*0 auto;/s, 'hall-of-fame-toast must stay horizontally centered alongside comic-pop');
+    assert.ok(overlayCss.includes('body.spotlight-focus'), 'overlay-v2.css must support spotlight-focus mode');
+    assert.ok(hallJs.includes('applyEngagementBadges'), 'hall.js must support free engagement progression badges');
+    const { EngagementEngine, detectCandleDuelSide } = await import('../src/engagement.js');
+    assert.equal(detectCandleDuelSide('Xanh mạnh nhé'), 'green');
+    assert.equal(detectCandleDuelSide('Bán mạnh Đỏ'), 'red');
+    assert.equal(detectCandleDuelSide('chào mọi người'), null);
+    const eng = new EngagementEngine({ roundDurationMs: 60000, milestoneStep: 50, initialPrice: 3540 });
+    eng.voteDuel('u1', 'Hùng', '', 'green', 3540);
+    eng.voteDuel('u2', 'Lan', '', 'red', 3540);
+    const settle1 = eng.settleDuel(3543);
+    assert.equal(settle1.outcome, 'green');
+    assert.equal(settle1.topWinner?.name, 'Hùng');
+    assert.equal(settle1.funnyLoser?.name, 'Lan');
+    eng.voteDuel('u1', 'Hùng', '', 'green', 3543);
+    eng.settleDuel(3545);
+    assert.equal(eng.getUserBadgesSnapshot()['u1']?.freeTitle, '🔥 Chuỗi 2');
+    const burst = eng.recordHearts('u3', 'Mai', '', 50);
+    assert.equal(burst?.milestone, 50);
+    assert.equal(burst?.topTappers?.[0]?.name, 'Mai');
+    const pulse = eng.evaluatePricePulse({ price: 3546.5 }, ['Hùng'], Date.now(), 'spike-up');
+    assert.equal(pulse?.kind, 'spike-up');
+    assert.ok(pulse?.speech.includes('3546.50'));
   } finally {
     globalThis.window = prevWindow;
     globalThis.Audio = prevAudio;

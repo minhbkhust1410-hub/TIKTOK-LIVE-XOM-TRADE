@@ -149,3 +149,11 @@ test('validateConfig normalizes per-feature autoFeatures ON/OFF toggles', () => 
   assert.equal(partial.autoFeatures.legend, true);
   assert.equal('unknownKey' in partial.autoFeatures, false);
 });
+test('validateConfig normalizes chartMode with mt5-dark as default', () => {
+  assert.equal(validateConfig(defaults).chartMode, 'mt5-dark');
+  assert.equal(validateConfig({ ...defaults, chartMode: 'mt5-classic' }).chartMode, 'mt5-classic');
+  assert.equal(validateConfig({ ...defaults, chartMode: 'obs-transparent' }).chartMode, 'obs-transparent');
+  assert.equal(validateConfig({ ...defaults, chartMode: 'invalid-mode' }).chartMode, 'mt5-dark');
+  assert.equal(validateConfig(defaults).showTugArena, true);
+  assert.equal(validateConfig({ ...defaults, showTugArena: false }).showTugArena, false);
+});

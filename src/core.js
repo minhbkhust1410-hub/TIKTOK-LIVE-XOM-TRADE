@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { RITUALS } from '../public/js/rituals.js';
-import { SCENE_VERSION, RUNTIME_REVISION, HALL_CAPACITY, VISIBLE_HALL_CAPACITY, GIFT_TIERS, giftTier, normalizeAutoFeatures } from '../public/js/experience.js';
+import { SCENE_VERSION, RUNTIME_REVISION, HALL_CAPACITY, VISIBLE_HALL_CAPACITY, GIFT_TIERS, giftTier, normalizeAutoFeatures, normalizeChartMode } from '../public/js/experience.js';
 import { loadFortuneAudio, pickFortune } from './fortunes.js';
 import { hallView } from './hall.js';
 import { InteractionFeed } from './interaction-feed.js';
@@ -30,6 +30,7 @@ export function validateConfig(input) {
   c.sceneTitle = text(c.sceneTitle, 70) || 'Đu Chart Online'; c.username = text(c.username, 50).replace(/^@/, '');
   c.chartSymbol = String(c.chartSymbol || 'OANDA:XAUUSD');
   c.chartTimeframe = String(c.chartTimeframe || '15');
+  c.chartMode = normalizeChartMode(c.chartMode);
   for (const [key, min, max] of [['volume', 0, 1], ['musicVolume', 0, 1], ['queueLimit', 1, 1000], ['commentCooldownSec', 1, 3600]]) {
     if (!Number.isFinite(Number(c[key])) || Number(c[key]) < min || Number(c[key]) > max) throw new Error(`${key}: giá trị từ ${min} đến ${max}.`);
     c[key] = Number(c[key]);
@@ -41,6 +42,7 @@ export function validateConfig(input) {
   c.sceneVersion = SCENE_VERSION;
   c.showRitualBoard = c.showRitualBoard !== false;
   c.showLeaderboard = c.showLeaderboard !== false;
+  c.showTugArena = c.showTugArena !== false;
   c.voiceEnabled = c.voiceEnabled !== false;
   c.voiceVolume = number(c.voiceVolume, .85);
   if (c.voiceVolume < 0 || c.voiceVolume > 1) throw new Error('Âm lượng giọng đọc từ 0 đến 1.');

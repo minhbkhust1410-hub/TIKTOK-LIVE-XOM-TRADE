@@ -17,7 +17,11 @@ export const GIFT_TIERS = Object.freeze([
 export const giftTier = coins => GIFT_TIERS.findLast(tier => coins >= tier.min);
 
 export const AUTO_FEATURE_META = Object.freeze([
-  { key: 'comedy', label: '🎬 Tiểu phẩm hài tự động' },
+  { key: 'comedy', label: '🎬 Tiểu phẩm Sân Khấu (>10p, tắt chart)' },
+  { key: 'candleDuel', label: '🕯️ Kèo Phán Nến M3 & Phong Thần' },
+  { key: 'marketPulse', label: '📈 Đám đông & Cún phản ứng giá thật' },
+  { key: 'fomoBar', label: '🔥 Thanh mồi tim & đếm ngược FOMO' },
+  { key: 'spotlightFocus', label: '📱 Gọn màn hình khi có cao trào' },
   { key: 'legend', label: '🏛️ Huyền thoại phát biểu tự động' },
   { key: 'but', label: '🧙 Ông Bụt Hoàn Phí (~10p tự động)' },
   { key: 'tug', label: '⚔️ Đấu trường Kéo Co tự động' },
@@ -34,6 +38,9 @@ export const DEFAULT_AUTO_FEATURES = Object.freeze(
 export const normalizeAutoFeatures = input => Object.fromEntries(
   AUTO_FEATURE_KEYS.map(key => [key, key === 'crowd' ? input?.[key] === true : input?.[key] !== false])
 );
+
+export const CHART_MODES = Object.freeze(['mt5-dark', 'mt5-classic', 'obs-transparent', 'tradingview']);
+export const normalizeChartMode = mode => CHART_MODES.includes(String(mode || '')) ? String(mode) : 'mt5-dark';
 
 // Rank proceeds from the aisle outwards, alternating left and right.
 export const HALL_LAYOUT = Object.freeze(Array.from({ length: VISIBLE_HALL_CAPACITY }, (_, index) => {
