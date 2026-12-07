@@ -1,47 +1,99 @@
-# Bàn giao nhanh cho AI tiếp quản
+# Bàn giao cho AI tiếp quản (cập nhật 07/12/2026)
 
-## Mục tiêu đang chạy
+Đọc file này trước, sau đó đọc `C:\Users\ADMIN\Desktop\Calude\THU-KY.md`. THU-KY.md ghi nhật ký từng việc theo giờ Việt Nam.
 
-Đây là web show "Xóm Trade · Động Đu Chart": một màn hình khách xem/overlay và một trang admin. Tất cả phải tự diễn được ngay cả khi chưa kết nối TikTok Live: Đại chiến Bò–Gấu, tin nóng, còi, tiểu phẩm, người ngồi dưới và âm thanh (âm thanh cần người xem bấm mở một lần vì trình duyệt chặn autoplay).
+## Dự án là gì
 
-## Chạy local
+Đây là web show "Xóm Trade · Động Đu Chart" phát trên TikTok Live. Có hai trang chính:
 
-Máy này đang chạy Node 25 tại `C:\Program Files\nodejs\node.exe`. Dữ liệu local ở `output\qa-v2\data`.
+- **Overlay:** màn hình khách xem, khung dọc 1080×1920, đưa vào OBS bằng Browser Source.
+- **Admin:** trang điều khiển show.
+
+Show tự diễn được cả khi chưa nối TikTok. Phố hàng rong có 28 ghế khách. Phía trên là chart vàng XAU/USD lấy từ TradingView. Show có giọng đọc, nhạc nền, show ca nhạc, order nhạc bằng quà, tiểu phẩm, Bò/Gấu, vòng quay và các trò khác.
+
+## Quy định của chủ dự án (bắt buộc)
+
+- Lưu mọi file trong `C:\Users\ADMIN\Desktop\Calude` (máy DESKTOP-DOFIVS7), không lưu lên đám mây.
+- Sau mỗi việc phải cập nhật `C:\Users\ADMIN\Desktop\Calude\THU-KY.md`: ngày giờ Việt Nam, việc đã làm, file đã sửa, việc còn dở.
+- **Không** mở hay gửi đi các file cookie hoặc phiên đăng nhập TikTok:
+  - `output/cookie-nick*.json`
+  - `data/tiktok-sessions.json`
+  - `output/chrome-profiles`
+- **Không** kết nối TikTok Live thật khi chưa hỏi anh.
+- **Không** commit `scripts/open-tiktok-chrome-profiles.mjs`. File này chứa cookie thô và phải để ngoài git.
+- **Không** đẩy lên GitHub khi chưa hỏi. Hiện mọi commit chỉ nằm trên máy.
+- Tải file về máy cần anh đồng ý rõ, kèm tên file, nguồn và dung lượng.
+- Trả lời anh bằng tiếng Việt, gọi "anh", xưng "em".
+
+## Chạy
+
+- **Cách dễ nhất:** chạy `C:\Users\ADMIN\Desktop\Calude\CHAY-XOM-TRADE.cmd`. Nó mở cửa sổ "XOM TRADE SERVER" ở cổng 3001, dữ liệu nằm ở `output\qa-v2\data`.
+  - Đừng dùng `start.cmd`, vì file này tự chạy `npm ci` và làm hỏng thư viện (thư viện cài bằng pnpm).
+- **Chạy tay bằng PowerShell:** tắt tiến trình đang nghe cổng 3001, rồi chạy:
 
 ```powershell
-cd 'C:\Users\ADMIN\Documents\ChatGPT\TIKTOK LIVE XOM TRADE'
-$env:TILITA_DATA_DIR = "$PWD\output\qa-v2\data"
-& 'C:\Program Files\nodejs\node.exe' server.js
+$d = "C:\Users\ADMIN\Desktop\Calude\TIKTOK LIVE XOM TRADE"
+Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set PORT=3001& set HOST=127.0.0.1& set TILITA_DATA_DIR=$d\output\qa-v2\data& title XOM TRADE SERVER - dong cua so nay de tat& `"C:\Program Files\nodejs\node.exe`" server.js"
 ```
 
-Mở:
+- **Các trang:**
+  - Admin: http://127.0.0.1:3001/admin
+  - Overlay: http://127.0.0.1:3001/overlay
+  - Khách và admin chung một trang: http://127.0.0.1:3001/live-test
+- **Node:** dùng `C:\Program Files\nodejs\node.exe` (bản 25). Lệnh `node` trong Git Bash là bản 20, thiếu WebSocket.
+- **Thư viện:** nếu hỏng, cài lại bằng `pnpm install` (pnpm 11, theo pnpm-lock). Không dùng `npm ci`.
+- **Test:** chạy `"C:\Program Files\nodejs\node.exe" --run test:ci`. Hiện đạt 85/85. Riêng `test/v2.test.js` lỗi vì thiếu gói `tiktok-live-proto` và không nằm trong bộ chính.
+- **Muốn thử mà không đụng show thật:** chạy server thứ hai ở cổng 3011, với `TILITA_DATA_DIR` trỏ tới một bản sao dữ liệu.
+- **Chụp màn hình bằng Chrome headless:** mỗi lần chụp dùng thư mục profile mới. Dùng lại profile thì Chrome lấy JS/CSS cũ trong cache, ảnh chụp sai.
 
-- Khách + admin cùng một trang: `http://127.0.0.1:3001/live-test`
-- Overlay khách: `http://127.0.0.1:3001/overlay`
-- Admin: `http://127.0.0.1:3001/admin`
+## Sau mỗi lần sửa giao diện
 
-Nếu chưa có `node_modules`, dùng `pnpm install` (không dùng `npm ci`: dependency `msedge-tts` yêu cầu pnpm). Có thể cần chạy `pnpm approve-builds` và chọn `msedge-tts`.
+- Tăng số phiên bản cache:
+  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.33` và `overlay.js?v=hang-rong-v8.23`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
+  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.15` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
+- Báo anh bấm Ctrl+F5 ở overlay hoặc OBS.
+- Sửa file nên dùng công cụ Edit hoặc script node. Đừng dùng heredoc Python có dấu `\`: cách này từng làm hỏng `admin.js`.
 
-## Những phần đã chỉnh
+## Việc đã làm ngày 07/12/2026 (commit trên máy, chưa đẩy GitHub)
 
-| Khu vực | File | Trạng thái |
+| Việc | File chính | Commit |
 |---|---|---|
-| Tự điều phối show | `src/ambient.js`, `server.js` | Bật mặc định: tự Bò/Gấu, tin, comedy, vòng quay, legend, còi. |
-| Đám đông 28 người | `public/js/hall.js`, `public/overlay-v2.css` | Luôn đầy ghế; lắc mạnh; có cá tính, nhóm chat, căng thẳng/chúc mừng/chào khách. |
-| Liên kết sự kiện → phản ứng | `public/js/overlay.js` | Bò/Gấu, tin, comedy, còi đổi trạng thái cảm xúc của đám đông. |
-| Audio | `public/overlay.html`, `public/js/overlay.js`, `public/overlay.css` | Nút bật âm thanh hiển thị; cần một click hợp lệ của người xem. |
-| Điều khiển demo | `public/admin.html`, `public/js/admin.js` | Có nút tạo comedy/legend; nhưng show vẫn tự chạy. |
+| Cài lại thư viện bằng pnpm, commit toàn bộ code lần đầu | — | d47a269 |
+| Bố cục ghế: 3 hàng khách × 8 ghế và 4 ghế VIP (top quà) phía trước, có lối giữa | `public/js/experience.js` (HALL_LAYOUT), `public/js/hall.js`, `public/overlay-v2.css` | 2baced2 |
+| Mượt 60fps; màn chào khách mới (giữ ghế 30 giây, đi bộ vào ghế, hiện tên và tag MỚI, giọng nữ chào) | `src/hall.js`, `public/js/hall.js`, `public/js/overlay.js` | 8d2a683 |
+| Chart gọn: giá 2 số lẻ (nguồn FOREXCOM:XAUUSD), bỏ chip thừa | `public/js/overlay.js` (TV_EMBED_SYMBOLS), CSS | 8fcd1a3 |
+| Bỏ viền TV, chart sát hai mép | `public/overlay-v2.css` | dbf1d9a |
+| Nhạc nền dạng danh sách phát: xáo bài, chuyển bài đan nhau 4 giây, chọn thể loại, nút bài tiếp | `public/js/music-player.js`, `src/music.js`, `config/music.json` | e83119f, 8695d1e |
+| Đèn sân khấu đổi theo thể loại; order nhạc bằng quà; show ca nhạc từ link YouTube (70% show, 30% nhạc nền) | `public/js/stage-lights.js`, `src/music-orders.js`, `public/js/youtube-player.js`, `server.js`, admin | fab64c4 |
+| Bố cục mới: chart cao 850px, khách nhỏ lại và dồn lên, đáy màn hình chừa trống cho bình luận TikTok, bảng tên zoom ngược cho sắc nét, ô YouTube ở góc phải dưới trong khung sân khấu | `public/js/experience.js`, `public/js/hall.js`, CSS | fc22d9b |
+| Chart kính gương: vành kính mờ, viền sáng mảnh, phản chiếu, vệt sáng lướt; ba nhãn đầu màn hình đổi sang kính tối | `public/overlay-v2.css` (khối cuối file), `public/overlay.html` (div `.chart-glass`) | a95256e |
 
-## Kiểm tra nhanh
+## Cách các phần mới hoạt động
 
-1. Vào `/live-test`, chờ 10–30 giây: Bò/Gấu phải tự chuyển động và lực thay đổi.
-2. Người dưới phải lắc ngay cả khi không có người thật; sẽ lần lượt chat, hồi hộp và bùng nổ.
-3. Bấm **BẬT ÂM THANH** trên overlay một lần để cho phép tiếng.
-4. Nếu giao diện cũ, hard refresh `Ctrl+F5`; cache frontend đang ở `hang-rong-v2.4` trong `public/overlay.html`.
+- **Nhạc:**
+  - Thứ tự ưu tiên: bài order, rồi bài show (YouTube), rồi nhạc nền. Phần điều phối nằm trong `public/js/overlay.js`, xem `syncMusicDirector` và `nextShowSong`.
+  - Khi một bài đang phát, nhạc nền và giọng đọc tự tắt; riêng lời cảm ơn quà vẫn đọc.
+- **Show ca nhạc:**
+  - Bật trong admin, mục "Show ca nhạc". Mỗi dòng nhập: `link YouTube | tên | ca sĩ | thể loại`.
+  - Cấu hình nằm ở `config.show` (ratio 0.7, blockSize 3) và `config.showSongs`. Hiện có bài "Tìm Em (ctri Remix)".
+  - YouTube bắt buộc khung phát hiện ra, tối thiểu 200×200, nên ô này không được ẩn.
+- **Order nhạc:**
+  - Hiện đang **tắt**. Bật trong admin, mục "Order nhạc bằng quà".
+  - Người xem gõ "order 5" rồi tặng quà từ 10 xu trở lên.
+  - Mỗi người tối đa 2 bài, hàng chờ tối đa 10 bài. Tặng nhiều xu hơn được phát trước.
+- **Tiếng nhạc:** tiếng phát từ tab overlay trong trình duyệt hoặc OBS. Server không tự phát tiếng.
 
-## Lưu ý cho lần phát triển tiếp theo
+## Việc còn dở / chờ anh
 
-- Không xóa `output\qa-v2\data`: đây là dữ liệu demo local.
-- Tránh khôi phục hoặc ghi đè các thay đổi nêu trên.
-- Mọi hiệu ứng tự động quan trọng xuất phát từ `AmbientEngine` trong `src/ambient.js`; UI chỉ nhận WebSocket/broadcast và hiển thị.
-- TikTok là nguồn sự kiện bổ sung, không được làm demo đứng im khi TikTok chưa kết nối.
+1. Tải kho nhạc nền 232 bài Kevin MacLeod (CC BY 4.0, 1,68 GB, nguồn incompetech.com). Danh sách ở `C:\Users\ADMIN\Desktop\Calude\DANH-SACH-NHAC-NEN-DE-XUAT.md` và `config/music-download-plan.json`. **Chưa tải**, đang chờ anh đồng ý. Hiện nhạc nền chỉ có 11 bài tự tạo.
+2. Chưa đẩy GitHub. Muốn đẩy phải hỏi anh trước.
+3. Sửa `start.cmd` để không tự chạy `npm ci`.
+4. Gỡ cookie ra khỏi `scripts/open-tiktok-chrome-profiles.mjs`.
+5. Chưa thử với TikTok Live thật: màn chào khách, order nhạc bằng quà thật. Phải hỏi anh trước khi nối.
+6. Giọng đọc Edge có lúc báo lỗi 429 (máy chủ giới hạn số lượt). Chưa xử lý; nên thêm thời gian chờ và cache câu đọc.
+7. Phần kiểu chữ trong `DE-XUAT-GIAO-DIEN-XOM-TRADE-2026-12-07.md` chưa làm.
+8. Ý tưởng cho người xem vui hơn nằm trong `Y-TUONG-NIEM-VUI-XOM-TRADE-2026-12-07.md`, chờ anh chọn.
+
+## Ảnh kiểm tra
+
+Ảnh nằm trong `output\kiem-tra-2026-12-07\`, gồm các đợt dot1 đến dot6. Đợt mới nhất: `dot6-chart-kinh-guong-1080x1920.png`.
