@@ -3330,3 +3330,108 @@ body.spotlight-focus .street-flank-decor {
 .forex-chart-board .tv-led-strip,
 .forex-chart-board .forex-board-header{display:none!important}
 .forex-chart-board .tv-brand-cover-icon{display:none!important}
+
+/* ==========================================================================
+   Đèn sân khấu theo thể loại nhạc (public/js/stage-lights.js)
+   Lớp phủ trên phố, dưới bảng nến; chỉ dùng transform/opacity cho mượt.
+   ========================================================================== */
+.stage-lights{
+  position:absolute;left:0;top:780px;width:1080px;height:1140px;
+  z-index:11;pointer-events:none;overflow:hidden;
+  opacity:0;transition:opacity 1.2s ease;
+  --c1:#ffd27a;--c2:#ffb347;--sweep:8s;
+}
+.stage-lights.on{opacity:1}
+.stage-dim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,rgba(8,6,20,.18) 0%,rgba(8,6,20,.5) 75%);opacity:.6;transition:opacity .8s ease}
+.stage-glow{position:absolute;inset:0;mix-blend-mode:screen}
+.stage-lights.switching .stage-dim{animation:stage-dark 2.6s ease-out 1}
+@keyframes stage-dark{0%{opacity:.6}15%{opacity:1}45%{opacity:.9}100%{opacity:.6}}
+.stage-lights.order-live .stage-dim{opacity:1}
+.stage-haze{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--c1) 16%,transparent),transparent 70%);opacity:.55}
+.stage-beam{
+  position:absolute;top:-30px;left:var(--x);width:300px;height:1180px;margin-left:-150px;
+  transform-origin:50% 0;transform:rotate(var(--tilt));
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--c,#ffd27a) 70%,transparent) 0%,color-mix(in srgb,var(--c,#ffd27a) 22%,transparent) 55%,transparent 100%);
+  clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);
+  opacity:.5;
+  animation:stage-sweep var(--sweep) ease-in-out var(--delay,0s) infinite alternate;
+  will-change:transform;
+}
+@keyframes stage-sweep{
+  from{transform:rotate(calc(var(--tilt) - 9deg))}
+  to{transform:rotate(calc(var(--tilt) + 9deg))}
+}
+.stage-floor{
+  position:absolute;left:-10%;right:-10%;bottom:40px;height:420px;
+  background:radial-gradient(ellipse at 30% 60%,color-mix(in srgb,var(--c1) 30%,transparent),transparent 55%),radial-gradient(ellipse at 72% 55%,color-mix(in srgb,var(--c2) 28%,transparent),transparent 55%);
+  opacity:.45;
+}
+.stage-lights.strobe .stage-beam{opacity:.58}
+.stage-lights.strobe .stage-floor{animation:stage-pulse .47s ease-in-out infinite alternate}
+@keyframes stage-pulse{from{opacity:.28}to{opacity:.6}}
+
+/* Chuyển chế độ: tối một nhịp, đèn bật mạnh rồi lắng lại */
+.stage-lights.switching .stage-beam{animation:stage-sweep var(--sweep) ease-in-out var(--delay,0s) infinite alternate,stage-flare 2.6s ease-out 1}
+.stage-lights.switching .stage-haze{animation:stage-blackout 2.6s ease-out 1}
+@keyframes stage-flare{0%{opacity:0}18%{opacity:0}34%{opacity:1}100%{opacity:.5}}
+@keyframes stage-blackout{0%{opacity:.55}15%{opacity:1}40%{opacity:.9}100%{opacity:.55}}
+
+/* Bảng tên thể loại trượt vào giữa phố */
+.stage-banner{
+  position:absolute;left:50%;top:44px;min-width:560px;max-width:960px;
+  transform:translate(-50%,-30px) scale(.92);opacity:0;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:18px 34px 16px;border-radius:22px;
+  background:rgba(10,8,20,.9);border:2px solid var(--c1);
+  box-shadow:0 0 34px color-mix(in srgb,var(--c1) 55%,transparent);
+  z-index:2;color:#fff;text-align:center;
+  transition:opacity .45s ease,transform .6s cubic-bezier(.2,.9,.3,1.2);
+}
+.stage-banner.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.stage-banner-icon{font-size:46px;line-height:1}
+.stage-banner-title{font:900 34px/1.1 'Segoe UI Variable','Segoe UI',Arial,sans-serif;letter-spacing:2px;color:var(--c1);text-shadow:0 0 18px color-mix(in srgb,var(--c1) 70%,transparent)}
+.stage-banner-sub{font:600 22px/1.3 'Segoe UI',Arial,sans-serif;color:#f1f5f9;max-width:860px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Bài order: đèn dồn về giữa thành cột vàng, phố tối bớt */
+.stage-lights.order-live .stage-beam{opacity:.6;animation-duration:7s}
+.stage-lights.order-live .stage-beam.center{opacity:.9;width:420px;margin-left:-210px}
+.stage-lights.order-live .stage-haze{opacity:.85}
+.stage-order-card{
+  position:absolute;left:50%;top:822px;transform:translateX(-50%);z-index:45;
+  width:820px;padding:14px 22px;border-radius:18px;
+  background:rgba(12,9,4,.82);border:2px solid #ffd700;
+  box-shadow:0 0 28px rgba(255,215,0,.45);z-index:2;color:#fff8dc;
+  font-family:'Segoe UI Variable','Segoe UI',Arial,sans-serif;
+}
+.stage-order-now{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.stage-order-tag{font:800 16px/1 'Segoe UI',Arial,sans-serif;letter-spacing:2px;color:#ffd700}
+.stage-order-now b{font:900 30px/1.2 'Segoe UI Variable','Segoe UI',Arial,sans-serif;max-width:770px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage-order-now small{font:600 20px/1.2 'Segoe UI',Arial,sans-serif;color:#fde68a}
+.stage-order-next-title{margin-top:8px;font:700 14px/1 'Segoe UI',Arial,sans-serif;letter-spacing:1.5px;color:#cbd5e1;text-transform:uppercase}
+.stage-order-next{margin:4px 0 0;padding:0;list-style:none;font:600 17px/1.45 'Segoe UI',Arial,sans-serif;color:#e2e8f0}
+.stage-order-next li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Thông báo order nhạc (đã xếp hàng / cần tặng quà) */
+.music-order-toast{
+  position:absolute;left:50%;top:1610px;transform:translate(-50%,20px);opacity:0;
+  z-index:40;max-width:900px;padding:12px 24px;border-radius:16px;
+  background:rgba(15,10,30,.88);border:2px solid #f0abfc;color:#fff;
+  font:700 22px/1.3 'Segoe UI Variable','Segoe UI',Arial,sans-serif;text-align:center;
+  transition:opacity .35s ease,transform .45s ease;pointer-events:none;
+}
+.music-order-toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.stage-beam{animation:none!important}}
+
+/* Khung phát YouTube của show ca nhạc: theo điều khoản YouTube phải hiện,
+   tối thiểu 200×200 và không bị che, nên đặt gọn ở góc trái phố. */
+.yt-show-box{
+  position:absolute;left:14px;top:834px;z-index:41;width:200px;
+  border-radius:14px;overflow:hidden;background:#000;
+  border:2px solid #f472b6;box-shadow:0 0 22px rgba(244,114,182,.45);
+}
+.yt-show-box iframe,#ytShowPlayer{display:block;width:200px;height:200px}
+.yt-show-caption{
+  padding:6px 10px;background:rgba(15,10,30,.92);color:#fff;
+  font:700 15px/1.25 'Segoe UI Variable','Segoe UI',Arial,sans-serif;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}

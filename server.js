@@ -10,6 +10,7 @@ import { LiveEngine, validateConfig, migrateConfig, normalizeEvent, ACTIONS } fr
 import { JsonStore } from './src/store.js';
 import { TikTokSource, parseTikTokSessionLine } from './src/tiktok.js';
 import { listMusic } from './src/music.js';
+import { MusicOrderBook } from './src/music-orders.js';
 import { RoomManager, SUPPORTED_SYMBOLS, SUPPORTED_TIMEFRAMES } from './src/rooms.js';
 import { ScoreLedger, ACTIONS as FOREX_ACTIONS } from './src/score.js';
 import { ViralEngine, detectCommentIntent, detectSirenRescueIntent } from './src/viral-engine.js';
@@ -78,6 +79,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   const scoreLedger = new ScoreLedger(dataDir);
   const roomManager = new RoomManager(scoreLedger);
   const engine = new LiveEngine(config, stats);
+  const musicOrders = new MusicOrderBook({ getConfig: () => engine.config.musicOrder, getTracks: () => listMusic().tracks, getShowSongs: () => engine.config.showSongs });
   const viralEngine = new ViralEngine();
   const app = express(); app.set('trust proxy', 1); const server = http.createServer(app); const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
   const clients = new Map(); let source;
@@ -150,6 +152,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   };
   const snapshot = () => ({
     ...engine.snapshot(),
+    musicOrders: musicOrders.snapshot(),
     source: source?.state || {},
     tiktokSessions: source?.getPublicSessionState() || { mode: 'auto', accounts: [] },
     actions: ACTIONS,
@@ -254,6 +257,12 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     const result = origIngest(e, manualAction);
     const rejectedStatuses = new Set(['duplicate', 'combo', 'missing-id', 'invalid-like', 'not-accepting']);
     if (!e || rejectedStatuses.has(result?.status)) return result;
+
+    // Order nhạc: bình luận "order <mã bài>" + quà đủ xu.
+    try {
+      if (e.kind === 'comment') musicOrders.handleComment(e);
+      else if (e.kind === 'gift') musicOrders.handleGift(e);
+    } catch (error) { engine.log('warn', `Order nhạc lỗi: ${error.message}`); }
 
     if (!e.simulated) {
       ambientEngine?.recordRealActivity();
@@ -386,6 +395,9 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
     onBroadcast: broadcastAll
   });
   engine.on('change', changed); engine.on('effect', data => broadcast('effect', data));
+  musicOrders.on('change', changed);
+  musicOrders.on('notice', notice => broadcastAll('music_order_notice', notice));
+  const musicOrderTimer = setInterval(() => musicOrders.prune(), 5000); musicOrderTimer.unref?.();
   let persistenceError = '';
   engine.on('stats', () => { try { store.write('stats', engine.stats); } catch (e) { if (e.message !== persistenceError) { persistenceError = e.message; engine.log('error', e.message); } } });
   store.errors.forEach(e => engine.log('error', e));
@@ -936,7 +948,19 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   app.get('/api/fortunes', (_req, res) => res.json(engine.fortuneAudio));
   app.get('/api/music', (_req, res) => { res.setHeader('Cache-Control','no-store'); res.json(listMusic()); });
   // Bỏ qua bài đang phát khi nhạc nền ở chế độ danh sách phát.
-  app.post('/api/music/skip', (_req, res) => { broadcastAll('music_skip', { at: Date.now() }); res.json({ ok: true }); });
+  app.post('/api/music/skip', (_req, res) => {
+    // Đang phát bài order thì "bài tiếp" là bỏ bài order đó.
+    if (musicOrders.current) musicOrders.finish(musicOrders.current.id, 'skipped');
+    else broadcastAll('music_skip', { at: Date.now() });
+    res.json({ ok: true });
+  });
+  app.get('/api/music/orders', (_req, res) => res.json({ ...musicOrders.snapshot(), menu: musicOrders.menu() }));
+  app.post('/api/music/orders/remove', (req, res) => res.json({ ok: musicOrders.remove(String(req.body?.id || '')) }));
+  app.post('/api/music/orders/clear', (_req, res) => { musicOrders.clear(); res.json({ ok: true }); });
+  app.post('/api/music/orders/add', (req, res) => {
+    try { res.json(musicOrders.addManual(req.body?.code, req.body?.nickname || 'Streamer')); }
+    catch (error) { res.status(400).json({ error: error.message }); }
+  });
   app.put('/api/config', (req, res) => {
     const c = validateConfig(req.body); store.write('config', c); engine.config = c; changed(); res.json({ ok: true });
   });
@@ -1429,6 +1453,7 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
         }
         if (msg.type === 'complete' && engine.renderer === client.id && engine.current?.id === msg.id && Date.now() >= engine.current.startedAt + engine.current.duration - 500) engine.finish(msg.id);
         if (msg.type === 'audio') { client.audio = msg.enabled === true; changed(); }
+        if (msg.type === 'music-order-ended' && engine.renderer === client.id) musicOrders.finish(String(msg.id || ''), msg.status === 'error' ? 'error' : 'ended');
         if (msg.type === 'audio-error' && engine.renderer === client.id && msg.id === engine.current?.id && !client.audioErrorJobs?.has(msg.id)) {
           (client.audioErrorJobs ||= new Set()).add(msg.id);
           if (client.audioErrorJobs.size > 100) client.audioErrorJobs.clear();

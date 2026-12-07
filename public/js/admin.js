@@ -69,6 +69,57 @@ $('musicMode').onchange = () => attempt(async () => {
   await api('config', { ...state.config, musicMode: mode }, 'PUT');
   feedback(mode === 'playlist' ? 'Đã bật danh sách phát nhạc nền.' : 'Đã chuyển về phát một bài.');
 });
+function showSongsText(list = []) { return list.map(x => [`https://youtu.be/${x.videoId}`, x.title, x.artist, x.genre].join(' | ')).join('\n'); }
+function renderShow() {
+  const show = state?.config?.show || {};
+  if (document.activeElement !== $('showEnabled')) $('showEnabled').checked = show.enabled === true;
+  if (document.activeElement !== $('showRatio')) { $('showRatio').value = Math.round((show.ratio ?? .7) * 100); $('showRatioValue').value = `${$('showRatio').value}% show · ${100 - $('showRatio').value}% nhạc nền`; }
+  if (document.activeElement !== $('showBlockSize')) $('showBlockSize').value = show.blockSize ?? 3;
+  if (document.activeElement !== $('showVolume')) { $('showVolume').value = Math.round((show.volume ?? .8) * 100); $('showVolumeValue').value = $('showVolume').value + '%'; }
+  const songs = state?.config?.showSongs || [];
+  if (document.activeElement !== $('showSongs') && $('showSongs').dataset.dirty !== '1') $('showSongs').value = showSongsText(songs);
+  $('showSongsStatus').textContent = `${songs.length} bài trong danh sách show.`;
+}
+const saveShow = patch => attempt(async () => { await api('config', { ...state.config, show: { ...(state.config.show || {}), ...patch } }, 'PUT'); feedback('Đã lưu thiết lập show ca nhạc.'); });
+$('showEnabled').onchange = () => saveShow({ enabled: $('showEnabled').checked });
+$('showRatio').oninput = () => { $('showRatioValue').value = `${$('showRatio').value}% show · ${100 - $('showRatio').value}% nhạc nền`; };
+$('showRatio').onchange = () => saveShow({ ratio: Number($('showRatio').value) / 100 });
+$('showBlockSize').onchange = () => saveShow({ blockSize: Number($('showBlockSize').value) || 3 });
+$('showVolume').oninput = () => { $('showVolumeValue').value = $('showVolume').value + '%'; };
+$('showVolume').onchange = () => saveShow({ volume: Number($('showVolume').value) / 100 });
+$('showSongs').oninput = () => { $('showSongs').dataset.dirty = '1'; };
+$('saveShowSongs').onclick = () => attempt(async () => {
+  const lines = $('showSongs').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const songs = lines.map(line => { const [url = '', title = '', artist = '', genre = ''] = line.split('|').map(x => x.trim()); return { url, title, artist, genre: genre || 'khac' }; });
+  await api('config', { ...state.config, showSongs: songs }, 'PUT');
+  $('showSongs').dataset.dirty = '';
+  const saved = state.config.showSongs?.length ?? 0;
+  feedback(`Đã lưu danh sách show. Dòng không có link YouTube hợp lệ sẽ bị bỏ qua.`);
+  renderShow();
+});
+function renderMusicOrders() {
+  const o = state?.musicOrders; if (!o) return;
+  const cfg = state.config.musicOrder || {};
+  if (document.activeElement !== $('musicOrderEnabled')) $('musicOrderEnabled').checked = cfg.enabled === true;
+  if (document.activeElement !== $('musicOrderMinCoins')) $('musicOrderMinCoins').value = cfg.minCoins ?? 10;
+  if (document.activeElement !== $('musicOrderVolume')) { $('musicOrderVolume').value = Math.round((cfg.volume ?? .8) * 100); $('musicOrderVolumeValue').value = $('musicOrderVolume').value + '%'; }
+  $('musicOrderNow').textContent = o.current ? `Đang phát: #${o.current.code} ${o.current.title} · @${o.current.nickname}${o.current.coins ? ` (${o.current.coins} xu)` : ''}` : 'Chưa có bài order đang phát.';
+  $('musicOrderQueue').replaceChildren(...(o.queue || []).map(item => {
+    const li = document.createElement('li');
+    li.textContent = `#${item.code} ${item.title} · @${item.nickname}${item.coins ? ` (${item.coins} xu)` : ''} `;
+    const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Bỏ'; rm.style.minHeight = '30px'; rm.style.padding = '2px 10px';
+    rm.onclick = () => attempt(async () => { await api('music/orders/remove', { id: item.id }); feedback('Đã bỏ bài khỏi hàng chờ.'); });
+    li.append(rm); return li;
+  }));
+}
+const saveMusicOrder = patch => attempt(async () => { await api('config', { ...state.config, musicOrder: { ...(state.config.musicOrder || {}), ...patch } }, 'PUT'); feedback('Đã lưu thiết lập order nhạc.'); });
+$('musicOrderEnabled').onchange = () => saveMusicOrder({ enabled: $('musicOrderEnabled').checked });
+$('musicOrderMinCoins').onchange = () => saveMusicOrder({ minCoins: Number($('musicOrderMinCoins').value) || 10 });
+$('musicOrderVolume').oninput = () => { $('musicOrderVolumeValue').value = $('musicOrderVolume').value + '%'; };
+$('musicOrderVolume').onchange = () => saveMusicOrder({ volume: Number($('musicOrderVolume').value) / 100 });
+$('musicOrderAdd').onclick = () => attempt(async () => { const r = await api('music/orders/add', { code: Number($('musicOrderCode').value) }); feedback(r.status === 'queued' ? 'Đã thêm bài vào hàng chờ.' : 'Không thêm được: ' + r.status, r.status !== 'queued'); });
+$('musicOrderSkip').onclick = () => attempt(async () => { await api('music/skip', {}); feedback('Đã chuyển bài.'); });
+$('musicOrderClear').onclick = () => attempt(async () => { await api('music/orders/clear', {}); feedback('Đã xóa hàng chờ order nhạc.'); });
 $('skipMusic').onclick = () => attempt(async () => { await api('music/skip', {}); feedback('Đã chuyển sang bài tiếp theo.'); });
 $('musicFile').onchange = () => attempt(async () => {
   const selected = $('musicFile').value;
@@ -216,6 +267,7 @@ function render(s) {
   const lastLike = s.participation?.lastLike;
   const likeStatuses = { queued: 'đã vào Xóm Trade', 'like-progress': 'đang cộng tim', cooldown: 'đang chờ hết 30 giây', 'already-queued': 'đã có lượt chờ', 'invalid-like': 'gói tim thiếu số lượng/định danh', 'not-accepting': 'đang dừng nhận lượt', full: 'hàng đợi đã đầy', duplicate: 'gói tim trùng', ignored: 'lượt từ tim đang tắt', effect: 'chỉ phát hiệu ứng' };
   $('likeStatus').textContent = lastLike ? `Tim thật đã nhận: ${num(s.participation.receivedLikes)} · ${lastLike.nickname}: +${lastLike.count} tim, ${lastLike.joined ? 1 : lastLike.progress}/1 · ${likeStatuses[lastLike.status] || lastLike.status}${lastLike.seatStatus === 'seated' ? ' · Đã kéo ghế ngồi' : lastLike.seatStatus === 'rotating' ? ' · Đã vào Xóm Trade, luân phiên hiển thị' : ''}` : 'Chưa nhận gói tim thật trong phiên này. Tim mô phỏng không tính vào đây.';
+  if (initialized) { renderMusicOrders(); renderShow(); }
   const musicKey = `${s.config.musicMode}|${(s.config.musicGenres || []).join(',')}`;
   if (initialized && musicKey !== lastMusicKey) renderMusicMode();
   lastMusicKey = musicKey;
@@ -275,7 +327,7 @@ $('ruleEditor').onclick = e => { const b = e.target.closest('[data-rule]'); if (
 $('addRule').onclick = () => { draftRules.push({ id: crypto.randomUUID(), type: 'comment', enabled: true, match: '', action: 'incense', priority: 0 }); renderRules(); };
 $('saveRules').onclick = () => attempt(async () => { await api('config', { ...state.config, rules: draftRules }, 'PUT'); feedback('Đã lưu luật. Các lượt đã xếp giữ hành động cũ.'); });
 function showAudioPercent(key) { $(key + 'Value').value = $(key).value + '%'; if (key === 'musicVolume') $('musicPercent').value = $(key).value; }
-function fillSettings() { renderMusicOptions(); renderMusicMode(); for (const key of ['sceneTitle', 'musicFile', 'queueLimit', 'commentCooldownSec']) $(key).value = state.config[key] ?? ''; for (const key of ['volume','musicVolume','voiceVolume']) { $(key).value = Math.round(state.config[key] * 100); showAudioPercent(key); } for (const kind of ['like', 'follow', 'share']) $('social-' + kind).checked = state.config.social[kind]; $('voiceEnabled').checked = state.config.voiceEnabled; $('likesEnabled').checked = state.config.participation.likesEnabled; }
+function fillSettings() { renderMusicOptions(); renderMusicMode(); renderMusicOrders(); renderShow(); for (const key of ['sceneTitle', 'musicFile', 'queueLimit', 'commentCooldownSec']) $(key).value = state.config[key] ?? ''; for (const key of ['volume','musicVolume','voiceVolume']) { $(key).value = Math.round(state.config[key] * 100); showAudioPercent(key); } for (const kind of ['like', 'follow', 'share']) $('social-' + kind).checked = state.config.social[kind]; $('voiceEnabled').checked = state.config.voiceEnabled; $('likesEnabled').checked = state.config.participation.likesEnabled; }
 for (const key of ['volume','musicVolume','voiceVolume']) {
   $(key).oninput = () => showAudioPercent(key);
   $(key).onchange = () => attempt(async () => { await api('config', { ...state.config, [key]: Number($(key).value) / 100 }, 'PUT'); feedback(`Đã đặt ${key === 'musicVolume' ? 'nhạc' : key === 'voiceVolume' ? 'giọng đọc' : 'hiệu ứng'} ${$(key).value}%.`); });

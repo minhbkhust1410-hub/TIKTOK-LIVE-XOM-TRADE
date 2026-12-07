@@ -5,7 +5,9 @@ import { createHall } from './hall.js?v=hang-rong-v5.13';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
-import { createMusicPlayer, trackCredit } from './music-player.js?v=hang-rong-v1.0';
+import { createMusicPlayer, trackCredit } from './music-player.js?v=hang-rong-v1.2';
+import { createStageLights } from './stage-lights.js?v=hang-rong-v1.3';
+import { createYoutubePlayer } from './youtube-player.js?v=hang-rong-v1.0';
 import { createVoiceEngine } from './voice-engine.js?v=voice-queue-v3.7';
 import { resolveWsUrl } from './ws-url.js';
 import { pickButAppearance, BUT_CONTACT_DISPLAY } from './but-lines.js?v=but-v4';
@@ -51,6 +53,9 @@ function flushWelcomeVoice() {
   const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} và ${names[1]}` : `${names[0]}, ${names[1]} và ${names.length - 2} bạn nữa`;
   voiceEngine.speak(`Chào mừng ${who} đã kéo ghế vào Xóm Trade! Cả xóm chào bạn nhé!`, { priority: 3, category: 'join', voiceMode: 'female', pitch: 1.05, rate: 1.02 });
 }
+// Khi đang phát bài order: chỉ giữ lời cảm ơn quà và lời giới thiệu bài order,
+// tắt các giọng đọc phụ và tiếng hiệu ứng để người xem tập trung nghe nhạc.
+let musicFocusActive = false;
 const hall = createHall($('hall'), {
   onNewcomerSeated({ name }) {
     pendingWelcomeNames.push(name);
@@ -225,7 +230,11 @@ const voiceEngine = new Proxy(rawVoiceEngine, {
     const value = target[key];
     if (typeof value !== 'function') return value;
     if (String(key).startsWith('speak')) {
-      return (...args) => (ctx?.state === 'running' && isPrimary() && !embeddedMuted ? value.apply(target, args) : false);
+      return (...args) => {
+        if (!(ctx?.state === 'running' && isPrimary() && !embeddedMuted)) return false;
+        if (musicFocusActive && key !== 'speakGift' && !(key === 'speak' && args[1]?.category === 'music-order')) return false;
+        return value.apply(target, args);
+      };
     }
     return value.bind(target);
   }
@@ -331,6 +340,7 @@ window.addEventListener('message', e => {
     if (embeddedMuted) {
       narration.stop();
       musicPlayer.pause();
+      if (director.playing) { stopDirectorPlayback(); musicFocusActive = false; }
     } else {
       updateMusic();
     }
@@ -346,7 +356,7 @@ if (new URLSearchParams(location.search).get('revealWatermark') === '1') {
 // Zero-Dependency Web Audio Synthesis Engine (Temple Bells + Cyberpunk FX)
 // ============================================================================
 function tone(kind = 'bell') {
-  if (!ctx || ctx.state !== 'running' || !isPrimary() || embeddedMuted) return;
+  if (!ctx || ctx.state !== 'running' || !isPrimary() || embeddedMuted || musicFocusActive) return;
   const volume = state?.config?.volume ?? 0.8;
   if (volume <= 0) return;
   const t = ctx.currentTime;
@@ -619,8 +629,198 @@ const musicPlayer = createMusicPlayer({
     }
   },
   // Nhạc ghi công (CC BY) phải hiện tên bài và tác giả khi phát.
-  onTrackStart: track => { if (track.artist && track.license !== 'Nhạc tự tạo') addTickerItem(trackCredit(track)); }
+  onTrackStart: track => {
+    if (track.artist && track.license !== 'Nhạc tự tạo') addTickerItem(trackCredit(track));
+    stageLights.setTrack(track);
+  }
 });
+const stageLights = createStageLights($('hall').parentElement);
+const ytPlayer = createYoutubePlayer(document.body);
+
+// ---------------------------------------------------------------------------
+// Order nhạc bằng quà: server giữ hàng chờ, màn hình phát chính phát bài.
+// ---------------------------------------------------------------------------
+let lastOrderAnnounceId = '';
+// Điều phối nhạc: bài order > show ca nhạc (YouTube) > nhạc nền.
+// Show chạy theo khối: mỗi khối vài bài cùng thể loại, hết khối thì nghỉ
+// bằng nhạc nền sao cho tổng thời gian ~70% show, ~30% nhạc nền.
+const director = {
+  playing: null,        // { kind: 'order'|'show', id, startedAt }
+  phase: 'bg',          // 'show' | 'bg'
+  bgUntil: 0,
+  blockLeft: 0,
+  blockSec: 0,
+  genreOrder: [],
+  genreIndex: -1,
+  songQueues: new Map(),
+  songsKey: ''
+};
+
+function showSongsByGenre(songs) {
+  const key = songs.map(x => x.videoId + x.genre).join('|');
+  if (key !== director.songsKey) {
+    director.songsKey = key;
+    director.songQueues.clear();
+    director.genreOrder = [...new Set(songs.map(x => x.genre || 'khac'))].sort(() => Math.random() - .5);
+    director.genreIndex = -1;
+  }
+}
+
+function nextShowSong(songs) {
+  showSongsByGenre(songs);
+  if (!director.genreOrder.length) return null;
+  if (director.blockLeft <= 0 || director.genreIndex < 0) {
+    director.genreIndex = (director.genreIndex + 1) % director.genreOrder.length;
+    director.blockLeft = Math.max(1, state?.config?.show?.blockSize || 3);
+    director.blockSec = 0;
+  }
+  const genre = director.genreOrder[director.genreIndex];
+  let queue = director.songQueues.get(genre);
+  if (!queue?.length) {
+    queue = songs.filter(x => (x.genre || 'khac') === genre).sort(() => Math.random() - .5);
+    director.songQueues.set(genre, queue);
+  }
+  director.blockLeft--;
+  return queue.shift() || null;
+}
+
+function stopDirectorPlayback() {
+  if (director.playing?.source === 'youtube') ytPlayer.stop();
+  if (director.playing?.source === 'file') musicPlayer.endFocus(false);
+  director.playing = null;
+}
+
+function finishShowSong(status) {
+  const p = director.playing;
+  director.playing = null;
+  if (!p) return;
+  const sec = Math.max(0, (Date.now() - p.startedAt) / 1000);
+  if (status !== 'error') director.blockSec += sec;
+  const ratio = state?.config?.show?.ratio ?? .7;
+  if (director.blockLeft <= 0 && director.blockSec > 0) {
+    // Hết khối thể loại: nghỉ bằng nhạc nền, dài theo tỉ lệ 70/30.
+    director.phase = 'bg';
+    director.bgUntil = Date.now() + Math.max(45, director.blockSec * (1 - ratio) / ratio) * 1000;
+  }
+  syncMusicDirector(state?.musicOrders);
+}
+
+function startPlayback(kind, item, onEnded) {
+  musicFocusActive = true;
+  musicPlayer.hold();
+  const label = kind === 'order' ? `🎤 Order của @${item.nickname}` : `🎙️ ${item.title}`;
+  const volume = kind === 'order' ? (state?.musicOrders?.volume ?? .8) : (state?.config?.show?.volume ?? .8);
+  if (item.source === 'youtube' || item.videoId) {
+    director.playing = { kind, id: item.id || item.videoId, source: 'youtube', startedAt: Date.now() };
+    ytPlayer.play(item, { volume, label, onEnded });
+  } else {
+    director.playing = { kind, id: item.id, source: 'file', startedAt: Date.now() };
+    musicPlayer.playFocus(item, { volume, onEnded });
+  }
+  stageLights.setTrack(kind === 'order' ? { ...item, isOrder: true } : { ...item, isShow: true });
+}
+
+function syncMusicDirector(orders) {
+  stageLights.showOrders(orders);
+  const order = orders?.current || null;
+  const primary = isPrimary() && !embeddedMuted && !preview;
+  if (!primary) {
+    if (director.playing) { stopDirectorPlayback(); musicFocusActive = false; }
+    return;
+  }
+
+  if (order) {
+    if (director.playing?.kind === 'order' && director.playing.id === order.id) return;
+    if (director.playing) stopDirectorPlayback();
+    voiceEngine.stop?.();
+    startPlayback('order', order, status => {
+      director.playing = null;
+      send('music-order-ended', { id: order.id, status });
+    });
+    if (lastOrderAnnounceId !== order.id) {
+      lastOrderAnnounceId = order.id;
+      addTickerItem(`🎤 Bài order của @${order.nickname}: #${order.code} ${order.title}${order.artist ? ' – ' + order.artist : ''}`);
+      voiceEngine.speak(`Bài order của ${order.nickname}: ${order.title}. Cả xóm cùng nghe nhé!`, { priority: 1, category: 'music-order', voiceMode: 'female' });
+    }
+    return;
+  }
+  if (director.playing?.kind === 'order') stopDirectorPlayback();
+
+  const show = state?.config?.show;
+  const songs = state?.config?.showSongs || [];
+  if (show?.enabled && songs.length) {
+    if (director.playing?.kind === 'show') return;
+    if (director.phase === 'bg' && Date.now() < director.bgUntil) {
+      releaseToBackground();
+      return;
+    }
+    director.phase = 'show';
+    const song = nextShowSong(songs);
+    if (!song) { releaseToBackground(); return; }
+    startPlayback('show', song, finishShowSong);
+    addTickerItem(`🎙️ Show ca nhạc: ${song.title}${song.artist ? ' – ' + song.artist : ''}`);
+    return;
+  }
+  if (director.playing) stopDirectorPlayback();
+  releaseToBackground();
+}
+
+function releaseToBackground() {
+  if (!musicFocusActive && !musicPlayer.held) return;
+  musicFocusActive = false;
+  musicPlayer.release();
+  if (!state?.musicOrders?.current) stageLights.showOrders(null);
+  updateMusic();
+}
+// Hết giờ nghỉ nhạc nền thì quay lại show, kể cả khi không có tin mới từ server.
+setInterval(() => { if (director.phase === 'bg' && director.bgUntil && Date.now() >= director.bgUntil && !director.playing) { director.bgUntil = 0; syncMusicDirector(state?.musicOrders); } }, 2000);
+
+let musicToastTimer = null;
+function showMusicOrderNotice(notice) {
+  if (!notice) return;
+  const track = notice.track ? `#${notice.track.code} ${notice.track.title}` : '';
+  const text = notice.kind === 'queued'
+    ? `🎶 @${notice.nickname} đã order ${track} · vị trí ${notice.position}`
+    : notice.kind === 'need-gift'
+      ? `🎶 @${notice.nickname} chọn ${track} · tặng quà từ ${notice.minCoins} xu để phát`
+      : notice.kind === 'not-found'
+        ? `🎶 Chưa có bài ${notice.request} · gõ "order + số" (1–${notice.menuSize})`
+        : notice.kind === 'queue-full'
+          ? '🎶 Hàng chờ order nhạc đã đầy, thử lại sau nhé'
+          : notice.kind === 'user-limit'
+            ? `🎶 @${notice.nickname} đã có bài trong hàng chờ rồi`
+            : '';
+  if (!text) return;
+  let toast = $('musicOrderToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'musicOrderToast';
+    toast.className = 'music-order-toast';
+    document.body.append(toast);
+  }
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(musicToastTimer);
+  musicToastTimer = setTimeout(() => toast.classList.remove('show'), 5200);
+  if (notice.kind === 'queued') addTickerItem(text);
+}
+
+// Quảng cáo thực đơn nhạc trên dải chữ chạy khi bật order.
+let musicMenuCache = [];
+async function advertiseMusicMenu() {
+  if (!state?.musicOrders?.enabled) return;
+  try {
+    if (!musicMenuCache.length) {
+      const r = await fetch('/api/music/orders', { cache: 'no-store' });
+      if (r.ok) musicMenuCache = (await r.json()).menu || [];
+      setTimeout(() => { musicMenuCache = []; }, 10 * 60_000);
+    }
+  } catch {}
+  if (!musicMenuCache.length) return;
+  const sample = [...musicMenuCache].sort(() => Math.random() - .5).slice(0, 5).map(t => `#${t.code} ${t.title}`).join(' · ');
+  addTickerItem(`🎶 ORDER NHẠC: gõ "order + số bài" rồi tặng quà từ ${state.musicOrders.minCoins} xu · ${sample}`);
+}
+setInterval(advertiseMusicMenu, 75_000);
 musicPlayer.setBlockedHandler(isBlocked => { if ($('enableAudio')) $('enableAudio').hidden = !isBlocked; });
 
 function updateMusic() {
@@ -634,6 +834,7 @@ function updateMusic() {
   // Audio ducking priority: Siren drops to 15%, regular ducking (fortune/TTS) drops to 30%
   const isDucking = sirenDucked || ducked || voiceDucked;
   const duck = sirenDucked ? 0.15 : (isDucking ? 0.316 : 1);
+  ytPlayer.duck(isDucking ? .55 : 1);
   musicPlayer.update({
     enabled,
     mode,
@@ -807,6 +1008,7 @@ function render(s) {
     }
   }
   wasPrimary = currentlyPrimary;
+  syncMusicDirector(s.musicOrders);
   updateMusic();
   const serverChartSymbol = s.config.chartSymbol || 'OANDA:XAUUSD';
   const serverChartTf = s.config.chartTimeframe || '15';
@@ -2606,6 +2808,10 @@ async function connect() {
         musicPlayer.skip();
       }
 
+      if (msg.type === 'music_order_notice') {
+        showMusicOrderNotice(msg.data);
+      }
+
       if (msg.type === 'market_pulse_broadcast') {
         handleMarketPulse(msg.data);
       }
@@ -2626,6 +2832,7 @@ async function connect() {
       voiceEngine.stop();
     }
     musicPlayer.pause();
+    if (director.playing) { stopDirectorPlayback(); musicFocusActive = false; }
     $('walker').hidden = true;
     $('donationThanks').hidden = true;
     $('interactionBubble').hidden = true;

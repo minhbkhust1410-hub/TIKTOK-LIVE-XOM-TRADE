@@ -4,6 +4,8 @@ import { musicURL } from './music-files.js?v=hang-rong-v2.0';
 
 export const MUSIC_GENRES = [
   { id: 'hang-rong', label: 'Hàng rong Xóm Trade' },
+  { id: 'remix-viet', label: 'Remix Việt / TikTok' },
+  { id: 'vpop', label: 'Nhạc Việt / Ballad' },
   { id: 'remix-edm', label: 'Remix / EDM sôi động' },
   { id: 'pop-vui', label: 'Pop vui tươi' },
   { id: 'funk-jazz', label: 'Funk / Jazz / Swing' },
@@ -16,6 +18,21 @@ export const MUSIC_GENRE_IDS = MUSIC_GENRES.map(g => g.id);
 // File nhỏ hơn mức này là file giữ chỗ / hỏng, không đưa vào danh sách phát.
 export const MIN_PLAYLIST_BYTES = 64 * 1024;
 export const CROSSFADE_SEC = 4;
+
+// Bài show ca nhạc: phát từ YouTube bằng trình phát nhúng chính thức, không tải file.
+export const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+export function youtubeId(input) {
+  const text = String(input || '').trim();
+  if (YOUTUBE_ID.test(text)) return text;
+  try {
+    const u = new URL(text);
+    const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+    let id = '';
+    if (host === 'youtu.be') id = u.pathname.slice(1, 12);
+    else if (host === 'youtube.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/) || [])[1] || '';
+    return YOUTUBE_ID.test(id) ? id : '';
+  } catch { return ''; }
+}
 
 export function playlistTracks(tracks = [], genres = []) {
   const wanted = new Set((genres || []).filter(Boolean));
@@ -62,11 +79,15 @@ export function createMusicPlayer({ onError = () => {}, onTrackStart = () => {},
   let blocked = false;
   let loading = false;
   let onBlocked = () => {};
+  let held = false; // show ca nhạc / bài YouTube đang phát: nhạc nền nghỉ
+  let focus = null; // bài order đang phát: { id, audio, track, fade, fadeStep, volume, onEnded }
 
-  const level = entry => Math.max(0, Math.min(1, settings.volume * settings.duck * entry.fade));
+  const level = entry => Math.max(0, Math.min(1, (entry.volume ?? settings.volume) * settings.duck * entry.fade));
   const applyVolume = () => {
     if (current) current.audio.volume = level(current);
     for (const f of fading) f.audio.volume = level(f);
+    // Bài order: giữ to rõ, chỉ hạ nhẹ khi có lời cảm ơn quà chen vào.
+    if (focus) focus.audio.volume = Math.max(0, Math.min(1, focus.volume * (settings.duck < 1 ? .55 : 1) * focus.fade));
   };
 
   function stopEntry(entry) {
@@ -137,6 +158,10 @@ export function createMusicPlayer({ onError = () => {}, onTrackStart = () => {},
   }
 
   function tick() {
+    if (focus && focus.fadeStep > 0) {
+      focus.fade = Math.min(1, focus.fade + focus.fadeStep);
+      if (focus.fade >= 1) focus.fadeStep = 0;
+    }
     for (let i = fading.length - 1; i >= 0; i--) {
       const f = fading[i];
       f.fade = Math.max(0, f.fade + f.fadeStep);
@@ -152,7 +177,7 @@ export function createMusicPlayer({ onError = () => {}, onTrackStart = () => {},
       if (Number.isFinite(duration) && duration > CROSSFADE_SEC * 3 && duration - currentTime <= CROSSFADE_SEC) next();
     }
     applyVolume();
-    if (!current && !fading.length) { clearInterval(timer); timer = null; }
+    if (!current && !fading.length && !focus) { clearInterval(timer); timer = null; }
   }
 
   function ensureTimer() {
@@ -161,6 +186,13 @@ export function createMusicPlayer({ onError = () => {}, onTrackStart = () => {},
 
   async function update(next_) {
     settings = { ...settings, ...next_ };
+    if (held) { applyVolume(); return; }
+    if (focus) {
+      // Đang phát bài order: nhạc nền đứng ngoài, chỉ cập nhật âm lượng.
+      if (focus.audio.paused && !focus.ended) play(focus);
+      ensureTimer(); applyVolume();
+      return;
+    }
     if (!settings.enabled) { pause(); return; }
     if (settings.mode === 'playlist') {
       const key = `playlist:${[...settings.genres].sort().join(',')}`;
@@ -196,12 +228,71 @@ export function createMusicPlayer({ onError = () => {}, onTrackStart = () => {},
   function pause() {
     for (const f of fading.splice(0)) stopEntry(f);
     current?.audio.pause();
+    focus?.audio.pause();
+  }
+
+  // Phát bài order: tắt dần nhạc nền, bài order vào rõ trong 1,5 giây.
+  function playFocus(order, { volume = .8, onEnded = () => {} } = {}) {
+    if (focus?.id === order.id) return;
+    if (focus) endFocus(false);
+    fadeOutCurrent(1.5);
+    const audio = new Audio(order.url);
+    audio.preload = 'auto';
+    const entry = { id: order.id, audio, track: order, fade: 0, fadeStep: 1 / 15, volume, onEnded, ended: false };
+    const done = status => {
+      if (focus !== entry || entry.ended) return;
+      entry.ended = true;
+      onEnded(status);
+    };
+    audio.onended = () => done('ended');
+    audio.onerror = () => { onError(order); done('error'); };
+    focus = entry;
+    applyVolume();
+    play(entry);
+    onTrackStart({ ...order, isOrder: true });
+    ensureTimer();
+  }
+
+  // Kết thúc bài order (hết bài, bị bỏ qua) và cho nhạc nền vào lại.
+  function endFocus(resume = true) {
+    if (!focus) return;
+    const old = focus;
+    focus = null;
+    old.fadeStep = -1 / 15;
+    fading.push(old);
+    playlistKey = '';
+    current = null;
+    if (resume) update({});
+    ensureTimer();
+  }
+
+  function hold() {
+    if (held) return;
+    held = true;
+    if (focus) endFocus(false);
+    fadeOutCurrent(1.5);
+    ensureTimer();
+  }
+
+  function release() {
+    if (!held) return;
+    held = false;
+    if (focus) endFocus(false);
+    playlistKey = '';
+    current = null;
+    update({});
   }
 
   return {
     update,
+    hold,
+    release,
+    get held() { return held; },
     pause,
-    skip: () => { if (settings.mode === 'playlist' && settings.enabled) { next(); ensureTimer(); } },
+    skip: () => { if (!focus && settings.mode === 'playlist' && settings.enabled) { next(); ensureTimer(); } },
+    playFocus,
+    endFocus,
+    get focusId() { return focus?.id || ''; },
     refreshCatalog: () => loadCatalog(true),
     setBlockedHandler: fn => { onBlocked = fn; },
     get blocked() { return blocked; },
