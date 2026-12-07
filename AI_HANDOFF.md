@@ -49,8 +49,8 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 ## Sau mỗi lần sửa giao diện
 
 - Tăng số phiên bản cache:
-  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.33` và `overlay.js?v=hang-rong-v8.23`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
-  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.15` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
+  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.35` và `overlay.js?v=hang-rong-v8.25`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
+  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.17` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
 - Báo anh bấm Ctrl+F5 ở overlay hoặc OBS.
 - Sửa file nên dùng công cụ Edit hoặc script node. Đừng dùng heredoc Python có dấu `\`: cách này từng làm hỏng `admin.js`.
 
@@ -67,6 +67,7 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 | Đèn sân khấu đổi theo thể loại; order nhạc bằng quà; show ca nhạc từ link YouTube (70% show, 30% nhạc nền) | `public/js/stage-lights.js`, `src/music-orders.js`, `public/js/youtube-player.js`, `server.js`, admin | fab64c4 |
 | Bố cục mới: chart cao 850px, khách nhỏ lại và dồn lên, đáy màn hình chừa trống cho bình luận TikTok, bảng tên zoom ngược cho sắc nét, ô YouTube ở góc phải dưới trong khung sân khấu | `public/js/experience.js`, `public/js/hall.js`, CSS | fc22d9b |
 | Chart kính gương: vành kính mờ, viền sáng mảnh, phản chiếu, vệt sáng lướt; ba nhãn đầu màn hình đổi sang kính tối | `public/overlay-v2.css` (khối cuối file), `public/overlay.html` (div `.chart-glass`) | a95256e |
+| Nhân vật linh hoạt: mỗi ghế có nhịp riêng, lần lượt quay mặt ra khán giả (emoji mặt đổi theo không khí phố), ăn uống, lướt điện thoại, vươn vai, ngủ gật, vỗ tay, quạt; khi đang có bài show hoặc order thì cả xóm nhún theo nhạc (body có class `music-live`). Bảng tên và nhãn phố đổi sang kiểu kính hiện đại | `public/js/hall.js` (khối ACTIVITIES ở cuối file), `public/overlay-v2.css` (khối "Nhân vật linh hoạt"), `public/js/overlay.js` | 9c39514 |
 
 ## Cách các phần mới hoạt động
 
@@ -84,6 +85,8 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 - **Tiếng nhạc:** tiếng phát từ tab overlay trong trình duyệt hoặc OBS. Server không tự phát tiếng.
 
 ## Việc còn dở / chờ anh
+
+0. Nhân vật hiện chỉ có hình ngồi quay lưng (`public/assets/hang_rong_traders/trader_*.png`, 108×148 px). "Quay mặt ra" đang làm bằng emoji mặt che lên đầu. Muốn thật hơn thì cần vẽ thêm bộ hình mặt trước và các tư thế (đứng, nhảy, ăn) cùng phong cách, rồi gắn vào createPose trong `public/js/temple-art.js`.
 
 1. Tải kho nhạc nền 232 bài Kevin MacLeod (CC BY 4.0, 1,68 GB, nguồn incompetech.com). Danh sách ở `C:\Users\ADMIN\Desktop\Calude\DANH-SACH-NHAC-NEN-DE-XUAT.md` và `config/music-download-plan.json`. **Chưa tải**, đang chờ anh đồng ý. Hiện nhạc nền chỉ có 11 bài tự tạo.
 2. Chưa đẩy GitHub. Muốn đẩy phải hỏi anh trước.
