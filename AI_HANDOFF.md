@@ -9,7 +9,7 @@
 - **Overlay:** màn hình khách xem, khung dọc 1080×1920, đưa vào OBS bằng Browser Source.
 - **Admin:** trang điều khiển show.
 
-Show tự diễn được cả khi chưa nối TikTok. Phố hàng rong có 28 ghế khách. Phía trên là chart vàng XAU/USD lấy từ TradingView. Show có giọng đọc, nhạc nền, show ca nhạc, order nhạc bằng quà, tiểu phẩm, Bò/Gấu, vòng quay và các trò khác.
+Show tự diễn được cả khi chưa nối TikTok. Phố hàng rong có 36 ghế khách (4 hàng × 8, thêm 4 ghế VIP) và một quán trà đá mini ở góc phải dưới. Phía trên là chart vàng XAU/USD lấy từ TradingView. Show có giọng đọc, nhạc nền, show ca nhạc, order nhạc bằng quà, tiểu phẩm, Bò/Gấu, vòng quay và các trò khác.
 
 ## Quy định của chủ dự án (bắt buộc)
 
@@ -49,8 +49,8 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 ## Sau mỗi lần sửa giao diện
 
 - Tăng số phiên bản cache:
-  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.36` và `overlay.js?v=hang-rong-v8.26`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
-  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.18`, temple-art.js `v3.3` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
+  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.39` và `overlay.js?v=hang-rong-v8.29`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
+  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.20`, tea-stall.js `v1.1`, temple-art.js `v3.3` → experience.js `v5.13`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
 - Báo anh bấm Ctrl+F5 ở overlay hoặc OBS.
 - Sửa file nên dùng công cụ Edit hoặc script node. Đừng dùng heredoc Python có dấu `\`: cách này từng làm hỏng `admin.js`.
 
@@ -69,6 +69,8 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 | Chart kính gương: vành kính mờ, viền sáng mảnh, phản chiếu, vệt sáng lướt; ba nhãn đầu màn hình đổi sang kính tối | `public/overlay-v2.css` (khối cuối file), `public/overlay.html` (div `.chart-glass`) | a95256e |
 | Nhân vật linh hoạt: mỗi ghế có nhịp riêng, lần lượt quay mặt ra khán giả (emoji mặt đổi theo không khí phố), ăn uống, lướt điện thoại, vươn vai, ngủ gật, vỗ tay, quạt; khi đang có bài show hoặc order thì cả xóm nhún theo nhạc (body có class `music-live`). Bảng tên và nhãn phố đổi sang kiểu kính hiện đại | `public/js/hall.js` (khối ACTIVITIES ở cuối file), `public/overlay-v2.css` (khối "Nhân vật linh hoạt"), `public/js/overlay.js` | 9c39514 |
 | Tên hiện đủ, không cắt "...": hàm fitName trong hall.js co chữ từ 13,5px xuống 10,5px cho vừa; vẫn dài thì xuống 2 dòng 11px. Tách mỗi nhân vật ngồi thành 2 lớp đầu/thân (createPose trong temple-art.js, class .pose-head/.pose-body): luôn thở và ngó nghiêng; thêm động tác ngó, nói chuyện với người bên cạnh, cười rung, gật gù; ngủ gật, ăn, uống, xem điện thoại cử động bằng đầu | `public/js/hall.js`, `public/js/temple-art.js`, `public/overlay-v2.css` (2 khối cuối) | 064869a |
+| 51 bài show YouTube | `config/show-songs.json` | 976ac27 |
+| Người nhỏ hơn, 36 ghế (4 hàng, VISIBLE_HALL_CAPACITY=36); quán trà đá mini góc phải dưới: bình luận "đi uống trà đá", "sting", "cà phê", "bia"... thì nhân vật người đó đi ra quán, cô bán đưa đúng loại nước, uống rồi về ghế. Giới hạn 45 giây/người, 6 lượt/phút, hàng chờ 4. Ô YouTube dời xuống dưới quán | `src/tea-stall.js` (detectDrink, createTeaStallGate), `server.js` (gửi `tea_order`), `public/js/tea-stall.js`, `public/js/experience.js`, `src/hall.js` (xoay trang đủ người), CSS khối cuối | 7458674 |
 
 ## Cách các phần mới hoạt động
 
@@ -83,6 +85,7 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
   - Hiện đang **tắt**. Bật trong admin, mục "Order nhạc bằng quà".
   - Người xem gõ "order 5" rồi tặng quà từ 10 xu trở lên.
   - Mỗi người tối đa 2 bài, hàng chờ tối đa 10 bài. Tặng nhiều xu hơn được phát trước.
+- **Quán trà đá:** server nhận bình luận, `detectDrink` bỏ dấu rồi dò từ khóa (trà sữa, trà chanh, sting, cà phê, nước mía, dừa, sinh tố, bia, coca/red bull, mặc định trà đá). Qua cổng giới hạn thì phát WebSocket `tea_order`. Overlay tìm ghế của người đó bằng `hall.findSeat`; có ghế thì nhân vật rời ghế đi ra quán, không có ghế thì một nhân vật ngẫu nhiên mang tên họ đi vào. Chưa thử với khách đang ngồi ghế thật (giả lập chỉ thử đường không có ghế).
 - **Tiếng nhạc:** tiếng phát từ tab overlay trong trình duyệt hoặc OBS. Server không tự phát tiếng.
 
 ## Việc còn dở / chờ anh
@@ -100,4 +103,4 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 
 ## Ảnh kiểm tra
 
-Ảnh nằm trong `output\kiem-tra-2026-12-07\`, gồm các đợt dot1 đến dot6. Đợt mới nhất: `dot6-chart-kinh-guong-1080x1920.png`.
+Ảnh nằm trong `output\kiem-tra-2026-12-07\`, gồm các đợt dot1 đến dot6. Đợt mới nhất: `dot9-quan-tra-da-truoc-sau.png`, `dot9-quan-tra-da-1080x1920.png`.
