@@ -1,6 +1,6 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { bowPose } from './rituals.js';
-import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.9';
+import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.11';
 
 function hashId(str) {
   let h = 0;
@@ -93,6 +93,8 @@ export function createHall(parent, options = {}) {
       '--seat-index': String(index),
       '--seat-row': String(layout.row)
     });
+    // Name badge and chat bubble are zoomed back by 1/scale so text stays crisp.
+    element.style.setProperty('--seat-scale', String(layout.scale));
 
     element.innerHTML = `
       <span class="seat-pad"></span>
@@ -312,7 +314,7 @@ export function createHall(parent, options = {}) {
       walker.style.opacity = String(Math.min(1, (now - t0) / 260));
       walker.style.transform = `translateX(-50%) translateY(${bob}px) scale(${s}) rotate(${t < 1 ? stride * 2.2 : 0}deg)`;
       // Paint over the rows the walker is in front of, under the ones behind.
-      walker.style.zIndex = String(y > 1723 ? 21 : y > 1526 ? 17 : y > 1345 ? 15 : 13);
+      walker.style.zIndex = String(y > 1510 ? 21 : y > 1354 ? 17 : y > 1207 ? 15 : 13);
       if (t < 1) { requestAnimationFrame(step); return; }
 
       walker.remove();

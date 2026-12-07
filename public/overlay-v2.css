@@ -3435,3 +3435,23 @@ body.spotlight-focus .street-flank-decor {
   font:700 15px/1.25 'Segoe UI Variable','Segoe UI',Arial,sans-serif;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
+
+/* ── Bố cục 07/12 (chiều): chart to hơn, khách nhỏ lại và dồn lên trên,
+   chừa khoảng đáy màn hình cho bình luận TikTok. Nhân vật thu nhỏ bằng
+   scale ở HALL_LAYOUT; bảng tên và bong bóng chat zoom ngược 1/scale để
+   chữ hiện đúng cỡ thật, sắc nét. */
+.street-flank-decor{top:940px}
+.cinema-hall-label{top:944px}
+.stage-lights{top:900px;height:1020px}
+.stage-order-card{top:944px}
+.hall-person .seat-badge,
+.hall-person .trader-speech,
+.hall-person .seat-vacant{zoom:calc(1 / var(--seat-scale, 1))}
+.seat-badge{width:108px;padding-left:27px;background:rgba(18,10,4,.94);border-color:#e9c77d}
+.seat-badge .seat-avatar{left:4px;width:20px;height:20px;font-size:12px}
+.seat-name{font-size:16px;font-weight:800;max-width:76px;color:#fff6dc;text-shadow:0 1px 2px #000}
+.hall-person.front-row .seat-badge{width:160px}
+.hall-person.front-row .seat-name{font-size:17px;max-width:116px}
+/* Ô YouTube của show: góc phải dưới, ngay dưới hàng ghế VIP, tránh cột bình
+   luận bên trái của TikTok. */
+.yt-show-box{left:auto;right:14px;top:1568px}

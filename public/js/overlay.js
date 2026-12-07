@@ -1,7 +1,7 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.13';
+import { createHall } from './hall.js?v=hang-rong-v5.15';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
@@ -635,7 +635,7 @@ const musicPlayer = createMusicPlayer({
   }
 });
 const stageLights = createStageLights($('hall').parentElement);
-const ytPlayer = createYoutubePlayer(document.body);
+const ytPlayer = createYoutubePlayer($('stage'));
 
 // ---------------------------------------------------------------------------
 // Order nhạc bằng quà: server giữ hàng chờ, màn hình phát chính phát bài.
@@ -1034,11 +1034,13 @@ function autoAdjustChartAspect() {
   const fomoStrip = $('fomoHookStrip');
   const fomoVisible = fomoStrip ? !fomoStrip.hidden : (state?.config?.autoFeatures?.fomoBar !== false);
   const fomoH = fomoVisible ? 44 : 0;
+  // Bố cục 07/12: chart to hơn, sân khấu khách dồn lên, chừa đáy màn hình
+  // cho bình luận TikTok đè lên.
   const boardHeight = currentChartRatio === 'cinema'
-    ? 740
+    ? 880
     : currentChartRatio === 'standard'
-      ? 620
-      : (fomoVisible ? 668 : 700);
+      ? 720
+      : (fomoVisible ? 818 : 850);
   board.style.height = `${boardHeight}px`;
 
   const isTvMode = currentChartMode === 'tradingview';
