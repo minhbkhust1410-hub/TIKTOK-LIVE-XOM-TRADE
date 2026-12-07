@@ -24,8 +24,52 @@ async function loadMusic() {
     $('musicStatus').textContent = e.message; throw e;
   } finally { $('refreshMusic').disabled = false; }
 }
-attempt(loadMusic);
-$('refreshMusic').onclick = () => attempt(loadMusic);
+let musicGenreList = [], lastMusicKey = '';
+const MIN_PLAYLIST_BYTES = 64 * 1024;
+function playableCount(genres) {
+  const keys = new Set();
+  for (const t of musicTracks) {
+    if (t.size != null && t.size < MIN_PLAYLIST_BYTES) continue;
+    if (genres.length && !genres.includes(t.genre || 'khac')) continue;
+    keys.add(t.file.replace(/\.[^.]+$/, ''));
+  }
+  return keys.size;
+}
+function renderMusicMode() {
+  const config = state?.config || {};
+  const mode = config.musicMode === 'playlist' ? 'playlist' : 'single';
+  $('musicMode').value = mode;
+  $('musicGenreBox').hidden = mode !== 'playlist';
+  $('musicFileField').hidden = mode === 'playlist';
+  const chosen = config.musicGenres || [];
+  const box = $('musicGenres');
+  box.replaceChildren(...musicGenreList.map(g => {
+    const n = playableCount([g.id]);
+    const label = document.createElement('label'); label.className = 'check';
+    const input = document.createElement('input'); input.type = 'checkbox'; input.value = g.id; input.checked = chosen.includes(g.id);
+    input.onchange = () => attempt(async () => {
+      const genres = [...box.querySelectorAll('input:checked')].map(i => i.value);
+      await api('config', { ...state.config, musicGenres: genres }, 'PUT');
+      feedback(genres.length ? 'Đã chọn thể loại: ' + genres.map(id => musicGenreList.find(x => x.id === id)?.label || id).join(', ') : 'Phát tất cả thể loại.');
+    });
+    label.append(input, document.createTextNode(` ${g.label} · ${n} bài`));
+    return label;
+  }));
+  $('musicPlaylistStatus').textContent = `Danh sách đang có ${playableCount(chosen)} bài để phát. Nhạc tự giảm khi giọng đọc chạy.`;
+}
+async function loadMusicGenres() {
+  const response = await fetch('/api/music', { cache: 'no-store' });
+  if (response.ok) musicGenreList = (await response.json()).genres || [];
+  renderMusicMode();
+}
+attempt(loadMusic).then(() => attempt(loadMusicGenres));
+$('refreshMusic').onclick = () => attempt(async () => { await loadMusic(); await loadMusicGenres(); });
+$('musicMode').onchange = () => attempt(async () => {
+  const mode = $('musicMode').value;
+  await api('config', { ...state.config, musicMode: mode }, 'PUT');
+  feedback(mode === 'playlist' ? 'Đã bật danh sách phát nhạc nền.' : 'Đã chuyển về phát một bài.');
+});
+$('skipMusic').onclick = () => attempt(async () => { await api('music/skip', {}); feedback('Đã chuyển sang bài tiếp theo.'); });
 $('musicFile').onchange = () => attempt(async () => {
   const selected = $('musicFile').value;
   $('musicFile').disabled = true;
@@ -172,6 +216,9 @@ function render(s) {
   const lastLike = s.participation?.lastLike;
   const likeStatuses = { queued: 'đã vào Xóm Trade', 'like-progress': 'đang cộng tim', cooldown: 'đang chờ hết 30 giây', 'already-queued': 'đã có lượt chờ', 'invalid-like': 'gói tim thiếu số lượng/định danh', 'not-accepting': 'đang dừng nhận lượt', full: 'hàng đợi đã đầy', duplicate: 'gói tim trùng', ignored: 'lượt từ tim đang tắt', effect: 'chỉ phát hiệu ứng' };
   $('likeStatus').textContent = lastLike ? `Tim thật đã nhận: ${num(s.participation.receivedLikes)} · ${lastLike.nickname}: +${lastLike.count} tim, ${lastLike.joined ? 1 : lastLike.progress}/1 · ${likeStatuses[lastLike.status] || lastLike.status}${lastLike.seatStatus === 'seated' ? ' · Đã kéo ghế ngồi' : lastLike.seatStatus === 'rotating' ? ' · Đã vào Xóm Trade, luân phiên hiển thị' : ''}` : 'Chưa nhận gói tim thật trong phiên này. Tim mô phỏng không tính vào đây.';
+  const musicKey = `${s.config.musicMode}|${(s.config.musicGenres || []).join(',')}`;
+  if (initialized && musicKey !== lastMusicKey) renderMusicMode();
+  lastMusicKey = musicKey;
   if (!initialized) { initialized = true; $('username').value = s.config.username; draftRules = structuredClone(s.config.rules.filter(r => r.type === 'comment')); renderRules(); fillSettings(); }
   $('boardVisible').checked = s.config.showRitualBoard; $('topVisible').checked = s.config.showLeaderboard;
   if ($('tugVisible')) $('tugVisible').checked = s.config.showTugArena !== false;
@@ -228,7 +275,7 @@ $('ruleEditor').onclick = e => { const b = e.target.closest('[data-rule]'); if (
 $('addRule').onclick = () => { draftRules.push({ id: crypto.randomUUID(), type: 'comment', enabled: true, match: '', action: 'incense', priority: 0 }); renderRules(); };
 $('saveRules').onclick = () => attempt(async () => { await api('config', { ...state.config, rules: draftRules }, 'PUT'); feedback('Đã lưu luật. Các lượt đã xếp giữ hành động cũ.'); });
 function showAudioPercent(key) { $(key + 'Value').value = $(key).value + '%'; if (key === 'musicVolume') $('musicPercent').value = $(key).value; }
-function fillSettings() { renderMusicOptions(); for (const key of ['sceneTitle', 'musicFile', 'queueLimit', 'commentCooldownSec']) $(key).value = state.config[key] ?? ''; for (const key of ['volume','musicVolume','voiceVolume']) { $(key).value = Math.round(state.config[key] * 100); showAudioPercent(key); } for (const kind of ['like', 'follow', 'share']) $('social-' + kind).checked = state.config.social[kind]; $('voiceEnabled').checked = state.config.voiceEnabled; $('likesEnabled').checked = state.config.participation.likesEnabled; }
+function fillSettings() { renderMusicOptions(); renderMusicMode(); for (const key of ['sceneTitle', 'musicFile', 'queueLimit', 'commentCooldownSec']) $(key).value = state.config[key] ?? ''; for (const key of ['volume','musicVolume','voiceVolume']) { $(key).value = Math.round(state.config[key] * 100); showAudioPercent(key); } for (const kind of ['like', 'follow', 'share']) $('social-' + kind).checked = state.config.social[kind]; $('voiceEnabled').checked = state.config.voiceEnabled; $('likesEnabled').checked = state.config.participation.likesEnabled; }
 for (const key of ['volume','musicVolume','voiceVolume']) {
   $(key).oninput = () => showAudioPercent(key);
   $(key).onchange = () => attempt(async () => { await api('config', { ...state.config, [key]: Number($(key).value) / 100 }, 'PUT'); feedback(`Đã đặt ${key === 'musicVolume' ? 'nhạc' : key === 'voiceVolume' ? 'giọng đọc' : 'hiệu ứng'} ${$(key).value}%.`); });

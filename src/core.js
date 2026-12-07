@@ -6,6 +6,7 @@ import { loadFortuneAudio, pickFortune } from './fortunes.js';
 import { hallView } from './hall.js';
 import { InteractionFeed } from './interaction-feed.js';
 import { isMusicFile } from '../public/js/music-files.js';
+import { MUSIC_GENRE_IDS } from '../public/js/music-player.js';
 
 export const ACTIONS = { incense: 'Thắp nhang gồng lệnh', prayer: 'Hoa đăng về bờ', fortune: 'Bói quẻ nến', lotus: 'Hoa sen chốt lời', lamp: 'Dâng đèn may mắn', fruit: 'Mâm lễ xả xui', bell: 'Chuông tỉnh tâm', grand: 'Cột xanh chọc trời' };
 export const normalize = v => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -38,6 +39,8 @@ export function validateConfig(input) {
   c.queueLimit = Math.floor(c.queueLimit);
   c.musicFile = String(c.musicFile || '');
   if (c.musicFile && !isMusicFile(c.musicFile)) throw new Error('Chọn file MP3/WAV/M4A/OGG trong thư mục nhạc của tool.');
+  c.musicMode = c.musicMode === 'playlist' ? 'playlist' : 'single';
+  c.musicGenres = [...new Set((Array.isArray(c.musicGenres) ? c.musicGenres : []).map(String).filter(g => MUSIC_GENRE_IDS.includes(g)))];
   c.social = Object.fromEntries(['like', 'follow', 'share'].map(k => [k, c.social?.[k] === true]));
   c.sceneVersion = SCENE_VERSION;
   c.showRitualBoard = c.showRitualBoard !== false;

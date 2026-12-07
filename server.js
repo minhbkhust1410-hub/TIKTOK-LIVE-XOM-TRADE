@@ -935,6 +935,8 @@ export function createApp({ dataDir = process.env.TILITA_DATA_DIR || path.join(r
   app.get('/api/state', (_req, res) => res.json(snapshot()));
   app.get('/api/fortunes', (_req, res) => res.json(engine.fortuneAudio));
   app.get('/api/music', (_req, res) => { res.setHeader('Cache-Control','no-store'); res.json(listMusic()); });
+  // Bỏ qua bài đang phát khi nhạc nền ở chế độ danh sách phát.
+  app.post('/api/music/skip', (_req, res) => { broadcastAll('music_skip', { at: Date.now() }); res.json({ ok: true }); });
   app.put('/api/config', (req, res) => {
     const c = validateConfig(req.body); store.write('config', c); engine.config = c; changed(); res.json({ ok: true });
   });

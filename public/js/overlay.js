@@ -5,7 +5,7 @@ import { createHall } from './hall.js?v=hang-rong-v5.13';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
-import { musicURL } from './music-files.js?v=hang-rong-v2.0';
+import { createMusicPlayer, trackCredit } from './music-player.js?v=hang-rong-v1.0';
 import { createVoiceEngine } from './voice-engine.js?v=voice-queue-v3.7';
 import { resolveWsUrl } from './ws-url.js';
 import { pickButAppearance, BUT_CONTACT_DISPLAY } from './but-lines.js?v=but-v4';
@@ -151,7 +151,7 @@ function dispatchRealtimeEvent(msg) {
   if (!preview && msg.eventId) send('overlay-rendered', { eventId: msg.eventId, eventType: msg.type });
   return true;
 }
-let ctx, music, musicPath, lastPhase = '', milestones = new Set();
+let ctx, lastPhase = '', milestones = new Set();
 let ducked = false, sirenDucked = false, voiceDucked = false, lastActivityId = null;
 
 // Sparse, human crowd requests: these are deliberately low-priority so they
@@ -330,7 +330,7 @@ window.addEventListener('message', e => {
     }
     if (embeddedMuted) {
       narration.stop();
-      music?.pause();
+      musicPlayer.pause();
     } else {
       updateMusic();
     }
@@ -603,41 +603,45 @@ function tone(kind = 'bell') {
   }
 }
 
+// Nhạc nền: 1 bài lặp lại, hoặc cả danh sách theo thể loại (xáo bài, chuyển
+// bài mượt).  Khi giọng đọc / lời xăm / còi báo động chạy thì nhạc tự giảm.
+const musicPlayer = createMusicPlayer({
+  fetchCatalog: async () => {
+    const response = await fetch('/api/music', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()).tracks || [];
+  },
+  onError: () => {
+    if (state?.config?.musicMode === 'playlist') return; // danh sách tự bỏ qua bài lỗi
+    if ($('connection')) {
+      $('connection').hidden = false;
+      $('connection').textContent = 'Không phát được nhạc nền. Kiểm tra file và chọn lại bài trong admin.';
+    }
+  },
+  // Nhạc ghi công (CC BY) phải hiện tên bài và tác giả khi phát.
+  onTrackStart: track => { if (track.artist && track.license !== 'Nhạc tự tạo') addTickerItem(trackCredit(track)); }
+});
+musicPlayer.setBlockedHandler(isBlocked => { if ($('enableAudio')) $('enableAudio').hidden = !isBlocked; });
+
 function updateMusic() {
-  const filename = state?.config?.musicFile;
   // Background audio is an HTMLAudioElement and can be allowed to autoplay by
   // OBS even before Web Audio is unlocked.  Do not unnecessarily wait for an
   // AudioContext: try immediately, then reveal the explicit unlock button
   // only if Chromium rejects autoplay.
-  if (!filename || embeddedMuted || preview) {
-    music?.pause();
-    return;
-  }
-  if (musicPath !== filename) {
-    music?.pause();
-    if (music) { music.removeAttribute('src'); music.load(); }
-    music = new Audio(musicURL(filename));
-    music.loop = true;
-    musicPath = filename;
-    music.onerror = () => {
-      if ($('connection')) {
-        $('connection').hidden = false;
-        $('connection').textContent = 'Không phát được nhạc nền. Kiểm tra file và chọn lại bài trong admin.';
-      }
-    };
-  }
+  const config = state?.config || {};
+  const mode = config.musicMode === 'playlist' ? 'playlist' : 'single';
+  const enabled = !embeddedMuted && !preview && (mode === 'playlist' || Boolean(config.musicFile));
   // Audio ducking priority: Siren drops to 15%, regular ducking (fortune/TTS) drops to 30%
   const isDucking = sirenDucked || ducked || voiceDucked;
-  const duckMultiplier = sirenDucked ? 0.15 : (isDucking ? 0.316 : 1);
-  const baseVol = (state?.config?.musicVolume != null) ? state.config.musicVolume : 0.35;
-  music.volume = Math.max(0, Math.min(1, baseVol * duckMultiplier));
-  if (music.paused) {
-    music.play().then(() => {
-      if ($('enableAudio')) $('enableAudio').hidden = true;
-    }).catch(() => {
-      if ($('enableAudio')) $('enableAudio').hidden = false;
-    });
-  }
+  const duck = sirenDucked ? 0.15 : (isDucking ? 0.316 : 1);
+  musicPlayer.update({
+    enabled,
+    mode,
+    file: config.musicFile || '',
+    genres: config.musicGenres || [],
+    volume: config.musicVolume != null ? config.musicVolume : 0.35,
+    duck
+  });
 }
 
 const safeImage = value => {
@@ -2598,6 +2602,10 @@ async function connect() {
         handleCandleDuelResult(msg.data);
       }
 
+      if (msg.type === 'music_skip' && isPrimary()) {
+        musicPlayer.skip();
+      }
+
       if (msg.type === 'market_pulse_broadcast') {
         handleMarketPulse(msg.data);
       }
@@ -2617,7 +2625,7 @@ async function connect() {
     if (vst?.isSpeaking || (vst?.queueLength || 0) > 0) {
       voiceEngine.stop();
     }
-    music?.pause();
+    musicPlayer.pause();
     $('walker').hidden = true;
     $('donationThanks').hidden = true;
     $('interactionBubble').hidden = true;

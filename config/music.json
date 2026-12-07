@@ -1,46 +1,79 @@
 [
   {
     "file": "music/sen-tinh.wav",
-    "title": "🔥 Xóm Trade Rộn Ràng · Nhịp Điệu Hàng Rong (124 BPM)"
+    "title": "🔥 Xóm Trade Rộn Ràng · Nhịp Điệu Hàng Rong (124 BPM)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/nen-xanh-bung-no.wav",
-    "title": "🚀 Nến Xanh Bùng Nổ · Bull Run Sôi Động (128 BPM)"
+    "title": "🚀 Nến Xanh Bùng Nổ · Bull Run Sôi Động (128 BPM)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/hang-rong-pho-thi.wav",
-    "title": "🎮 Hàng Rong Phố Thị · Giai Điệu Tuổi Thơ (126 BPM)"
+    "title": "🎮 Hàng Rong Phố Thị · Giai Điệu Tuổi Thơ (126 BPM)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/may-thien.wav",
-    "title": "⚡ Bắt Đáy Thành Công · Nhịp Sống Vỉa Hè (120 BPM)"
+    "title": "⚡ Bắt Đáy Thành Công · Nhịp Sống Vỉa Hè (120 BPM)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/truc-an.wav",
-    "title": "🎉 Động Đu Chart · Party Xóm Trade (125 BPM)"
+    "title": "🎉 Động Đu Chart · Party Xóm Trade (125 BPM)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/xom-trade-ron-rang.wav",
-    "title": "🥁 Xóm Trade Rộn Ràng (Bản Gốc)"
+    "title": "🥁 Xóm Trade Rộn Ràng (Bản Gốc)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music.mp3",
-    "title": "🎉 Động Đu Chart · Party Xóm Trade (MP3)"
+    "title": "🎉 Động Đu Chart · Party Xóm Trade (MP3)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/niem-phat-phoi-khi.mp3",
-    "title": "⚡ Bắt Đáy Thành Công · Nhịp Sống Vỉa Hè (MP3)"
+    "title": "⚡ Bắt Đáy Thành Công · Nhịp Sống Vỉa Hè (MP3)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/sen-tinh.mp3",
-    "title": "🔥 Xóm Trade Rộn Ràng · Nhịp Điệu Hàng Rong (MP3)"
+    "title": "🔥 Xóm Trade Rộn Ràng · Nhịp Điệu Hàng Rong (MP3)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/truc-an.mp3",
-    "title": "🎮 Hàng Rong Phố Thị · Giai Điệu Tuổi Thơ (MP3)"
+    "title": "🎮 Hàng Rong Phố Thị · Giai Điệu Tuổi Thơ (MP3)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   },
   {
     "file": "music/may-thien.mp3",
-    "title": "🚀 Nến Xanh Bùng Nổ · Bull Run Sôi Động (MP3)"
+    "title": "🚀 Nến Xanh Bùng Nổ · Bull Run Sôi Động (MP3)",
+    "genre": "hang-rong",
+    "artist": "Xóm Trade",
+    "license": "Nhạc tự tạo"
   }
 ]

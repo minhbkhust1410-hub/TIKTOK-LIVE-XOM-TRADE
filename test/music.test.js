@@ -39,3 +39,46 @@ test('music library lists actual files only and rescans additions without a rest
     assert.equal(refreshed.tracks.length,3); assert.ok(refreshed.tracks.some(t=>t.url==='/assets/music/T%C4%A9nh%20t%C3%A2m.ogg'));
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('playlist mode: genres are validated, placeholder files skipped, shuffle avoids repeating the last track', async () => {
+  const { playlistTracks, shuffledQueue, trackCredit, MUSIC_GENRE_IDS } = await import('../public/js/music-player.js');
+  const c = validateConfig({ ...structuredClone(defaults), musicMode: 'playlist', musicGenres: ['remix-edm', 'nope', 'remix-edm', 'lofi-chill'] });
+  assert.equal(c.musicMode, 'playlist');
+  assert.deepEqual(c.musicGenres, ['remix-edm', 'lofi-chill']);
+  assert.equal(validateConfig({ ...structuredClone(defaults), musicMode: 'weird' }).musicMode, 'single');
+  assert.ok(MUSIC_GENRE_IDS.includes('hang-rong'));
+  const big = 5_000_000;
+  const tracks = [
+    { file: 'music/a.wav', url: '/a', genre: 'hang-rong', size: big },
+    { file: 'music/a.mp3', url: '/a2', genre: 'hang-rong', size: big },
+    { file: 'music/b.mp3', url: '/b', genre: 'remix-edm', size: big },
+    { file: 'music/stub.mp3', url: '/s', genre: 'remix-edm', size: 1032 },
+    { file: 'music/c.mp3', url: '/c', size: big }
+  ];
+  assert.deepEqual(playlistTracks(tracks).map(t => t.file), ['music/a.wav', 'music/b.mp3', 'music/c.mp3']);
+  assert.deepEqual(playlistTracks(tracks, ['remix-edm']).map(t => t.file), ['music/b.mp3']);
+  assert.deepEqual(playlistTracks(tracks, ['khac']).map(t => t.file), ['music/c.mp3']);
+  const list = playlistTracks(tracks);
+  for (let i = 0; i < 30; i++) {
+    const q = shuffledQueue(list, 'music/b.mp3');
+    assert.equal(q.length, 3);
+    assert.notEqual(q[0].file, 'music/b.mp3');
+  }
+  assert.equal(trackCredit({ title: 'Song', artist: 'Kevin MacLeod', license: 'CC BY 4.0' }), '🎵 Song – Kevin MacLeod (CC BY 4.0)');
+});
+
+test('music catalog reports genre, credit fields and file size', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'temple-music-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'music'));
+    fs.writeFileSync(path.join(dir, 'music', 'remix.mp3'), 'x'.repeat(2048));
+    const metadataPath = path.join(dir, 'catalog.json');
+    fs.writeFileSync(metadataPath, JSON.stringify([{ file: 'music/remix.mp3', title: 'Remix', genre: 'remix-edm', artist: 'Ai đó', license: 'CC BY 4.0', source: 'https://example.org' }]));
+    const catalog = listMusic({ assetsDir: dir, metadataPath });
+    assert.deepEqual(
+      { genre: catalog.tracks[0].genre, artist: catalog.tracks[0].artist, license: catalog.tracks[0].license, size: catalog.tracks[0].size },
+      { genre: 'remix-edm', artist: 'Ai đó', license: 'CC BY 4.0', size: 2048 }
+    );
+    assert.ok(catalog.genres.some(g => g.id === 'lofi-chill'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
