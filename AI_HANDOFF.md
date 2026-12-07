@@ -49,8 +49,8 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 ## Sau mỗi lần sửa giao diện
 
 - Tăng số phiên bản cache:
-  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.35` và `overlay.js?v=hang-rong-v8.25`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
-  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.17` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
+  - `public/overlay.html` có `overlay-v2.css?v=hang-rong-v5.36` và `overlay.js?v=hang-rong-v8.26`. Phiên bản overlay.js cũng nằm trong `public/live-test.html` và `test/voice-engine.test.js` (test kiểm tra con số này).
+  - Các module JS import nhau có kèm `?v=`: overlay.js → hall.js `v5.18`, temple-art.js `v3.3` → experience.js `v5.11`; music-player `v1.2`; stage-lights `v1.3`; youtube-player `v1.0`.
 - Báo anh bấm Ctrl+F5 ở overlay hoặc OBS.
 - Sửa file nên dùng công cụ Edit hoặc script node. Đừng dùng heredoc Python có dấu `\`: cách này từng làm hỏng `admin.js`.
 
@@ -68,6 +68,7 @@ Start-Process cmd.exe -ArgumentList "/k", "chcp 65001 >nul & cd /d `"$d`" & set 
 | Bố cục mới: chart cao 850px, khách nhỏ lại và dồn lên, đáy màn hình chừa trống cho bình luận TikTok, bảng tên zoom ngược cho sắc nét, ô YouTube ở góc phải dưới trong khung sân khấu | `public/js/experience.js`, `public/js/hall.js`, CSS | fc22d9b |
 | Chart kính gương: vành kính mờ, viền sáng mảnh, phản chiếu, vệt sáng lướt; ba nhãn đầu màn hình đổi sang kính tối | `public/overlay-v2.css` (khối cuối file), `public/overlay.html` (div `.chart-glass`) | a95256e |
 | Nhân vật linh hoạt: mỗi ghế có nhịp riêng, lần lượt quay mặt ra khán giả (emoji mặt đổi theo không khí phố), ăn uống, lướt điện thoại, vươn vai, ngủ gật, vỗ tay, quạt; khi đang có bài show hoặc order thì cả xóm nhún theo nhạc (body có class `music-live`). Bảng tên và nhãn phố đổi sang kiểu kính hiện đại | `public/js/hall.js` (khối ACTIVITIES ở cuối file), `public/overlay-v2.css` (khối "Nhân vật linh hoạt"), `public/js/overlay.js` | 9c39514 |
+| Tên hiện đủ, không cắt "...": hàm fitName trong hall.js co chữ từ 13,5px xuống 10,5px cho vừa; vẫn dài thì xuống 2 dòng 11px. Tách mỗi nhân vật ngồi thành 2 lớp đầu/thân (createPose trong temple-art.js, class .pose-head/.pose-body): luôn thở và ngó nghiêng; thêm động tác ngó, nói chuyện với người bên cạnh, cười rung, gật gù; ngủ gật, ăn, uống, xem điện thoại cử động bằng đầu | `public/js/hall.js`, `public/js/temple-art.js`, `public/overlay-v2.css` (2 khối cuối) | 064869a |
 
 ## Cách các phần mới hoạt động
 
