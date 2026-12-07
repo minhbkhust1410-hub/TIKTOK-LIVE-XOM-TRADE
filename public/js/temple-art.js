@@ -47,5 +47,16 @@ export function createPose(index, standingHeight = 330, variant = null) {
     backgroundRepeat: 'no-repeat',
     backgroundPosition: 'center bottom',
   });
+  // Nhân vật ngồi: tách đầu và thân thành 2 lớp cùng hình để đầu gật gù, ngoái
+  // nhìn, ngủ gật riêng với thân (CSS .pose-head / .pose-body).
+  if (!isWalker) {
+    frame.classList.add('split');
+    for (const part of ['pose-body', 'pose-head']) {
+      const el = document.createElement('i');
+      el.className = part;
+      el.style.backgroundImage = frame.style.backgroundImage;
+      frame.append(el);
+    }
+  }
   return frame;
 }

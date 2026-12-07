@@ -3608,3 +3608,77 @@ body.music-live #hall .hall-person.occupied:not(.acting):not(.talking) .hall-pos
 .seat-badge:not(:has(.seat-avatar img)) .seat-avatar{display:none}
 .seat-badge:not(:has(.seat-avatar img)){padding-left:20px!important}
 .trader-speech{border-radius:18px!important;border-width:1.5px!important;box-shadow:0 6px 16px rgba(0,0,0,.5)!important}
+
+/* ── Tên rõ, không "..." (07/12 tối): hall.js tự co chữ cho vừa, quá dài thì
+   xuống 2 dòng. Bảng tên gọn hơn. */
+.seat-badge{width:104px!important;padding-top:4px!important;padding-bottom:4px!important;padding-right:7px!important}
+.hall-person.front-row .seat-badge{width:150px!important}
+.seat-name,.hall-person.front-row .seat-name{
+  max-width:none!important;width:100%;overflow:hidden;text-overflow:clip!important;white-space:nowrap;
+  font-weight:800;letter-spacing:-.1px;line-height:1.15;color:#fff;
+  -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;
+}
+.seat-name.two-line{white-space:normal;overflow-wrap:anywhere;line-height:1.05;max-height:2.2em;text-align:left}
+
+/* ── Cử chỉ tự nhiên: đầu và thân tách lớp (temple-art.js). Lúc nào cũng thở
+   nhẹ và ngó nghiêng; các động tác thì đầu và thân cử động lệch nhịp nhau. */
+.sprite-cell.split{background-image:none!important}
+.sprite-cell.split > i{position:absolute;inset:0;background-size:contain;background-repeat:no-repeat;background-position:center bottom;will-change:transform}
+.sprite-cell.split > .pose-body{clip-path:inset(45% 0 0 0);transform-origin:50% 100%;animation:pose-breathe 3.4s ease-in-out infinite;animation-delay:var(--seat-delay,0s)}
+.sprite-cell.split > .pose-head{clip-path:inset(0 0 52% 0);transform-origin:50% 47%;animation:pose-head-idle 7s ease-in-out infinite;animation-delay:var(--seat-delay,0s)}
+@keyframes pose-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,1.03)}}
+@keyframes pose-head-idle{0%,18%,100%{transform:rotate(0)}24%,40%{transform:rotate(-6deg)}46%,58%{transform:rotate(0)}64%,78%{transform:rotate(7deg) translateY(1px)}84%{transform:rotate(0)}}
+
+/* Quay mặt ra: đầu thật ẩn đi đúng lúc mặt emoji hiện, khớp như vừa quay lại */
+.hall-person.act-turn .pose-head{animation:pose-head-hide 3.6s ease-in-out both!important}
+@keyframes pose-head-hide{0%,8%{opacity:1;transform:rotate(0)}12%,88%{opacity:0}94%,100%{opacity:1}}
+/* Ngó nghiêng: đầu quay sang một bên, rồi bên kia, thân hơi xoay theo */
+.hall-person.act-look .pose-head{animation:pose-look 3.4s ease-in-out infinite!important}
+.hall-person.act-look.look-left .pose-head{animation-direction:reverse!important}
+@keyframes pose-look{0%,100%{transform:rotate(0)}18%,40%{transform:rotate(-13deg) translateX(-3px)}50%{transform:scaleX(-1) rotate(0)}60%,82%{transform:scaleX(-1) rotate(-12deg) translateX(3px)}92%{transform:rotate(0)}}
+.hall-person.act-look .pose-body{animation:pose-body-twist 3.4s ease-in-out infinite!important}
+@keyframes pose-body-twist{0%,100%{transform:skewX(0)}25%{transform:skewX(-3deg)}70%{transform:skewX(3deg)}}
+/* Nói chuyện với người bên cạnh: đầu quay sang, gật gù nhanh, tay vung (thân lắc) */
+.hall-person.act-chat .pose-head{animation:pose-chat .38s ease-in-out infinite alternate!important}
+.hall-person.act-chat.look-left .pose-head{animation-name:pose-chat-left!important}
+@keyframes pose-chat{from{transform:scaleX(-1) rotate(-4deg)}to{transform:scaleX(-1) rotate(5deg) translateY(-2px)}}
+@keyframes pose-chat-left{from{transform:rotate(-4deg)}to{transform:rotate(5deg) translateY(-2px)}}
+.hall-person.act-chat .pose-body{animation:pose-chat-body .76s ease-in-out infinite alternate!important}
+@keyframes pose-chat-body{from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) scaleY(1.02)}}
+.hall-person.act-chat .trader-prop{top:-150px;margin-left:10px;font-size:34px;animation:act-prop-bob .38s ease-in-out infinite alternate}
+.hall-person.act-chat.look-left .trader-prop{margin-left:-48px}
+/* Cười ngặt nghẽo: ngửa đầu, thân rung, ôm bụng */
+.hall-person.act-laugh .pose-head{animation:pose-laugh .16s linear infinite alternate!important}
+@keyframes pose-laugh{from{transform:rotate(-10deg) translateY(-2px)}to{transform:rotate(-4deg) translateY(1px)}}
+.hall-person.act-laugh .pose-body{animation:pose-laugh-body .16s linear infinite alternate!important}
+@keyframes pose-laugh-body{from{transform:translateX(-1.5px) scaleY(1)}to{transform:translateX(1.5px) scaleY(.97)}}
+.hall-person.act-laugh .trader-prop{top:-168px;margin-left:-4px;animation:act-clap-prop .3s ease-in-out infinite alternate}
+/* Gật gù đồng tình */
+.hall-person.act-nod .pose-head{animation:pose-nod .45s ease-in-out infinite alternate!important}
+@keyframes pose-nod{from{transform:translateY(0) scaleY(1)}to{transform:translateY(5px) scaleY(.92) rotate(2deg)}}
+/* Ăn: đầu cúi xuống gắp rồi ngẩng lên nhai */
+.hall-person.act-eat .pose-head{animation:pose-eat .7s ease-in-out infinite alternate!important}
+@keyframes pose-eat{from{transform:translateY(0)}to{transform:translateY(6px) scaleY(.9) rotate(4deg)}}
+/* Uống: ngửa đầu ra sau */
+.hall-person.act-drink .pose-head{animation:pose-drink 1.3s ease-in-out infinite!important}
+@keyframes pose-drink{0%,100%{transform:rotate(0)}45%,62%{transform:rotate(-16deg) translateY(-3px)}}
+/* Lướt điện thoại: cúi gằm, thỉnh thoảng giật mình ngẩng lên */
+.hall-person.act-phone .pose-head{animation:pose-phone 2.4s ease-in-out infinite!important}
+@keyframes pose-phone{0%,60%{transform:translateY(5px) rotate(9deg) scaleY(.93)}68%{transform:translateY(-4px) rotate(-6deg)}76%,100%{transform:translateY(5px) rotate(9deg) scaleY(.93)}}
+/* Ngủ gật: đầu gục dần rồi giật mình ngẩng dậy */
+.hall-person.act-sleep .pose-head{animation:pose-doze 2.8s ease-in infinite!important}
+@keyframes pose-doze{0%{transform:rotate(0)}70%{transform:rotate(22deg) translateY(7px)}78%{transform:rotate(24deg) translateY(8px)}84%{transform:rotate(-6deg) translateY(-3px)}92%,100%{transform:rotate(0)}}
+/* Nhảy theo nhạc: đầu lắc lệch nhịp với thân */
+.hall-person.act-dance .pose-head{animation:pose-dance-head .6s ease-in-out infinite alternate!important;animation-delay:.15s!important}
+@keyframes pose-dance-head{from{transform:rotate(9deg)}to{transform:rotate(-9deg) translateY(-2px)}}
+body.music-live .hall-person.occupied:not(.acting) .pose-head{animation:pose-dance-head 1.2s ease-in-out infinite alternate!important}
+/* Vươn vai: ngửa đầu, ưỡn người */
+.hall-person.act-stretch .pose-head{animation:pose-drink 2.2s ease-in-out infinite!important}
+/* Vỗ tay, quạt: đầu gật theo nhịp */
+.hall-person.act-clap .pose-head{animation:pose-nod .32s ease-in-out infinite alternate!important}
+.hall-person.act-fan .pose-head{animation:pose-look 4s ease-in-out infinite!important}
+/* Căng thẳng: cả xóm rụt cổ; vui: ngẩng cao */
+#hall[data-mood="tense"] .hall-person.occupied:not(.acting) .pose-head{animation:pose-tense .5s ease-in-out infinite alternate!important}
+@keyframes pose-tense{from{transform:translateY(3px) scaleY(.94)}to{transform:translateY(4px) scaleY(.92) rotate(-3deg)}}
+#hall[data-mood="celebrate"] .hall-person.occupied:not(.acting) .pose-head{animation:pose-dance-head .5s ease-in-out infinite alternate!important}
+@media (prefers-reduced-motion:reduce){.sprite-cell.split > i{animation:none!important}}

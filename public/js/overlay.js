@@ -1,7 +1,7 @@
-import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
+import { ART, createPose } from './temple-art.js?v=hang-rong-v3.3';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.17';
+import { createHall } from './hall.js?v=hang-rong-v5.18';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';

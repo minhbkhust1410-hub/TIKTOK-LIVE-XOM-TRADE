@@ -1,4 +1,4 @@
-import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
+import { ART, createPose } from './temple-art.js?v=hang-rong-v3.3';
 import { bowPose } from './rituals.js';
 import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.11';
 
@@ -70,6 +70,23 @@ const specialVariantClass = variant => variant === 12
           ? ' zen-bull-trader'
     : '';
 
+// Tên luôn hiện đủ, không cắt "...": co chữ dần cho vừa bảng tên; tên quá dài
+// thì xuống 2 dòng chữ nhỏ.
+const fitName = el => requestAnimationFrame(() => {
+  el.classList.remove('two-line');
+  const base = el.closest('.front-row') ? 15 : 13.5;
+  let size = base;
+  el.style.fontSize = `${size}px`;
+  while (el.scrollWidth > el.clientWidth + .5 && size > 10.5) {
+    size -= .5;
+    el.style.fontSize = `${size}px`;
+  }
+  if (el.scrollWidth > el.clientWidth + .5) {
+    el.classList.add('two-line');
+    el.style.fontSize = '11px';
+  }
+});
+
 export function createHall(parent, options = {}) {
   let signature = '', collective = false, pending = null, moodTimer = null;
   let isInitialBoot = true;
@@ -95,6 +112,7 @@ export function createHall(parent, options = {}) {
     });
     // Name badge and chat bubble are zoomed back by 1/scale so text stays crisp.
     element.style.setProperty('--seat-scale', String(layout.scale));
+    element.style.setProperty('--seat-delay', `${-((index * 0.73) % 6).toFixed(2)}s`);
 
     element.innerHTML = `
       <span class="seat-pad"></span>
@@ -399,6 +417,7 @@ export function createHall(parent, options = {}) {
         slot.badgeEl.hidden = false;
         slot.rankEl.textContent = donor ? (user.coins >= 500 ? `👑${user.rank}` : user.rank) : (index < 4 ? `Top ${index + 1}` : '•');
         slot.nameEl.textContent = user.name;
+        fitName(slot.nameEl);
         slot.nameEl.title = `${user.name} · ${donor ? `${user.coins.toLocaleString('vi-VN')} xu` : 'Đang gồng lệnh'}`;
 
         slot.avatarEl.replaceChildren();
@@ -454,7 +473,7 @@ export function createHall(parent, options = {}) {
         // Same occupant already seated: update rank/coins quietly without any re-render flicker
         slot.badgeEl.hidden = false;
         slot.rankEl.textContent = donor ? (user.coins >= 500 ? `👑${user.rank}` : user.rank) : (index < 4 ? `Top ${index + 1}` : '•');
-        slot.nameEl.textContent = user.name;
+        if (slot.nameEl.textContent !== user.name) { slot.nameEl.textContent = user.name; fitName(slot.nameEl); }
         slot.nameEl.title = `${user.name} · ${donor ? `${user.coins.toLocaleString('vi-VN')} xu` : 'Đang gồng lệnh'}`;
         const hasJustSeated = slot.element.classList.contains('just-seated');
         const keep = ['newcomer-spotlight', 'gesturing', 'talking', 'greeting-newcomer'].filter(c => slot.element.classList.contains(c));
@@ -615,7 +634,11 @@ export function createHall(parent, options = {}) {
   // vươn vai, ngủ gật, vỗ tay… Mỗi ghế có nhịp riêng nên đám đông không bao
   // giờ cùng động tác. Biểu cảm khi quay mặt đổi theo không khí phố (mood).
   const ACTIVITIES = [
-    { name: 'turn', weight: 5, ms: [2600, 4200] },
+    { name: 'turn', weight: 4, ms: [2600, 4200] },
+    { name: 'look', weight: 4, ms: [2800, 4600] },
+    { name: 'chat', weight: 4, ms: [2600, 4400], prop: ['💬', '🗯️', '🤫'] },
+    { name: 'laugh', weight: 3, ms: [1800, 3000], prop: ['🤣', '😂'] },
+    { name: 'nod', weight: 2, ms: [1600, 2600] },
     { name: 'eat', weight: 2, ms: [3200, 5200], prop: ['🍜', '🥢', '🍢', '🥖'] },
     { name: 'drink', weight: 2, ms: [2600, 4200], prop: ['🧋', '🥤', '☕', '🍺'] },
     { name: 'phone', weight: 2, ms: [3000, 5000], prop: ['📱'] },
@@ -657,6 +680,7 @@ export function createHall(parent, options = {}) {
     clearActivity(slot);
     if (act.name === 'turn') slot.element.querySelector('.trader-face').textContent = pick(FACES[mood] || FACES.idle);
     if (act.prop) slot.element.querySelector('.trader-prop').textContent = pick(act.prop);
+    slot.element.classList.toggle('look-left', Math.random() < .5);
     slot.element.classList.add('acting', `act-${act.name}`);
     slot.actTimer = setTimeout(() => {
       clearActivity(slot);
