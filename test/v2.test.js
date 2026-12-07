@@ -52,8 +52,8 @@ test('same-room reconnect retains membership and pending ritual; new room resets
 });
 test('28 coordinates are unique, balanced and separated from aisle and comment zone', () => {
   assert.equal(HALL_LAYOUT.length,28); assert.equal(new Set(HALL_LAYOUT.map(s => `${s.x}:${s.y}`)).size,28);
-  assert.equal(HALL_LAYOUT.filter(s=>s.row===0).length,4); for (let row=1; row<=4; row++) { assert.equal(HALL_LAYOUT.filter(s => s.row === row && s.side === 'left').length,3); assert.equal(HALL_LAYOUT.filter(s => s.row === row && s.side === 'right').length,3); }
-  assert.ok(HALL_LAYOUT.every(s => s.y < 1600 && (s.x < 400 || s.x > 650) && s.x < 930));
+  assert.equal(HALL_LAYOUT.filter(s=>s.row===0).length,4); for (let row=1; row<=3; row++) { assert.equal(HALL_LAYOUT.filter(s => s.row === row && s.side === 'left').length,4); assert.equal(HALL_LAYOUT.filter(s => s.row === row && s.side === 'right').length,4); }
+  assert.ok(HALL_LAYOUT.every(s => s.y < 1760 && (s.x < 400 || s.x > 650) && s.x > 60 && s.x < 1020));
 });
 test('migration preserves channel, sound and comment rules while removing gift override', () => {
   const old = {...structuredClone(defaults),sceneVersion:undefined,username:'saved',musicVolume:.1,rules:[{id:'custom',type:'comment',enabled:true,match:'an lành',action:'prayer',priority:0},{id:'rose',type:'gift',enabled:true,match:'Rose',action:'lotus',priority:10}]};

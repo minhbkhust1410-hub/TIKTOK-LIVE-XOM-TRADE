@@ -1,6 +1,6 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { bowPose } from './rituals.js';
-import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.7';
+import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.8';
 
 function hashId(str) {
   let h = 0;
@@ -48,14 +48,15 @@ const CROWD_LINES = [
 ];
 
 // Keep featured meme traders pinned to prominent visible crowd seats, with
-// Hacker and the Praying Chickens prioritized in the bottom foreground row (Row 4).
+// Hacker and the Praying Chickens in Row 3, the nearest guest row just behind
+// the donor seats.
 const SPIRITUAL_VARIANT_BY_SEAT = {
-  12: 16, // calm zen praying bull ("Bò Tịnh Tâm") - row 2 left mid
-  13: 14, // seated bull monk - row 2 right mid
-  19: 13, // praying bull trader - row 3 right mid
-  22: 12, // hacker / anonymous meditation trader - row 4 left inner (bottom aisle)
-  26: 15, // left praying chicken - row 4 left outer (bottom)
-  27: 15  // right praying chicken - row 4 right outer (bottom)
+  12: 16, // calm zen praying bull ("Bò Tịnh Tâm") - row 2 left inner
+  13: 14, // seated bull monk - row 2 right inner
+  19: 13, // praying bull trader - row 2 right outer
+  22: 12, // hacker / anonymous meditation trader - row 3 left, next to the aisle
+  26: 15, // left praying chicken - row 3 left outer
+  27: 15  // right praying chicken - row 3 right outer
 };
 const specialVariantClass = variant => variant === 12
   ? ' masked-monk-trader'
@@ -80,10 +81,14 @@ export function createHall(parent) {
     element.className = 'hall-person empty';
     element.setAttribute('role', 'listitem');
     element.dataset.rank = index + 1;
+    element.dataset.row = layout.row;
+    // Outer seats open their chat bubble inward so it stays on screen.
+    if (layout.column >= 2) element.dataset.edge = layout.side;
     Object.assign(element.style, {
       left: `${layout.x}px`,
       top: `${layout.y}px`,
-      zIndex: String(10 + layout.row * 2 + (SPIRITUAL_VARIANT_BY_SEAT[index] != null ? 1 : 0)),
+      // Nearer rows paint over farther ones; the donor row (0) is the foreground.
+      zIndex: String(10 + (layout.row === 0 ? 10 : layout.row * 2) + (SPIRITUAL_VARIANT_BY_SEAT[index] != null ? 1 : 0)),
       transform: `translateX(-50%) scale(${layout.scale})`,
       '--seat-index': String(index),
       '--seat-row': String(layout.row)
@@ -205,11 +210,14 @@ export function createHall(parent) {
         slot.frames = [];
         slot.occupantEl.replaceChildren();
         slot.badgeEl.hidden = true;
-        slot.vacantEl.hidden = true;
+        // An empty foreground donor seat invites a gift instead of looking broken.
+        const donorSeat = index < 4;
+        slot.vacantEl.hidden = !donorSeat;
+        slot.vacantEl.textContent = donorSeat ? '🎁 Ghế VIP' : '';
         slot.speechEl.textContent = '';
         slot.gestureEl.textContent = '';
-        slot.element.className = 'hall-person empty';
-        slot.element.setAttribute('aria-label', `Ghế trống ${index + 1}`);
+        slot.element.className = `hall-person empty${donorSeat ? ' vip-empty' : ''}`;
+        slot.element.setAttribute('aria-label', donorSeat ? `Ghế VIP trống ${index + 1}: tặng quà để ngồi` : `Ghế trống ${index + 1}`);
         return;
       }
 
@@ -371,8 +379,9 @@ export function createHall(parent) {
       const onStage = active && activeSet.has(idx) && slot.currentUserId != null;
       slot.element.classList.toggle('on-comedy-stage', onStage);
       if (slot.vacantEl) {
-        slot.vacantEl.textContent = onStage ? '🎭 LÊN SÂN KHẤU' : '';
-        slot.vacantEl.hidden = !onStage;
+        const emptyDonorSeat = !onStage && idx < 4 && slot.currentUserId == null;
+        slot.vacantEl.textContent = onStage ? '🎭 LÊN SÂN KHẤU' : emptyDonorSeat ? '🎁 Ghế VIP' : '';
+        slot.vacantEl.hidden = !onStage && !emptyDonorSeat;
       }
     });
   };
@@ -385,7 +394,7 @@ export function createHall(parent) {
     const spectators = slots
       .map((slot, idx) => ({ slot, idx }))
       .filter(({ slot }) => slot.currentUserId != null && !slot.element.classList.contains('on-comedy-stage'))
-      .sort((a, b) => b.slot.row - a.slot.row || (Math.random() - 0.5))
+      .sort((a, b) => (b.slot.row || 5) - (a.slot.row || 5) || (Math.random() - 0.5))
       .slice(0, 6);
     const icons = ['🤣', '👏', '🙋', '🍿', '🔥', '😂'];
     spectators.forEach(({ slot }, order) => {

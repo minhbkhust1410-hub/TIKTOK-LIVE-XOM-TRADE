@@ -42,11 +42,27 @@ export const normalizeAutoFeatures = input => Object.fromEntries(
 export const CHART_MODES = Object.freeze(['mt5-dark', 'mt5-classic', 'obs-transparent', 'tradingview']);
 export const normalizeChartMode = mode => CHART_MODES.includes(String(mode || '')) ? String(mode) : 'mt5-dark';
 
-// Rank proceeds from the aisle outwards, alternating left and right.
+// Street perspective: guest row 1 is farthest from the camera (top, smallest)
+// and row 3 nearest; row 0 — the four pinned donors — sits in the foreground
+// (bottom, biggest). Seats fan out from a central aisle that the performer
+// walks up, alternating left and right. Rows are spaced so a nearer row never
+// covers the name badge of the row behind it, and neighbours never overlap.
+export const HALL_AISLE = Object.freeze({ left: 390, right: 690 });
+export const GUESTS_PER_ROW = 8;
+const GUEST_ROWS = Object.freeze([
+  null,
+  { y: 1180, spacing: 104, scale: .86 },
+  { y: 1345, spacing: 100, scale: .96 },
+  { y: 1526, spacing: 100, scale: 1.04 },
+]);
+const DONOR_ROW = Object.freeze({ y: 1723, spacing: 200, scale: 1.14, inset: 15 });
 export const HALL_LAYOUT = Object.freeze(Array.from({ length: VISIBLE_HALL_CAPACITY }, (_, index) => {
   const front = index < 4, offset = front ? index : index - 4;
-  const row = front ? 0 : 1 + Math.floor(offset / 6), column = Math.floor(offset % (front ? 4 : 6) / 2), right = offset % 2;
+  const row = front ? 0 : 1 + Math.floor(offset / GUESTS_PER_ROW);
+  const column = Math.floor(offset % (front ? 4 : GUESTS_PER_ROW) / 2), right = offset % 2;
+  const spec = front ? DONOR_ROW : GUEST_ROWS[row];
+  const inset = front ? DONOR_ROW.inset : 0;
   return { rank: index + 1, row, column, side: right ? 'right' : 'left',
-    x: right ? 660 + column * (front ? 165 : 85) : 365 - column * (front ? 165 : 85),
-    y: front ? 1190 : 1290 + (row - 1) * 100, scale: front ? 1.08 : .95 + row * .025 };
+    x: right ? HALL_AISLE.right + inset + column * spec.spacing : HALL_AISLE.left - inset - column * spec.spacing,
+    y: spec.y, scale: spec.scale };
 }));

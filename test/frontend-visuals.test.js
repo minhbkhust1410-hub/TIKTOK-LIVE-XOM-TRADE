@@ -328,3 +328,32 @@ test('Visual Frontend Suite: 10. Anti-Copyright Stealth Shield & Imperceptible W
   assert.ok(overlayJs.includes('revealWatermark'), 'Missing revealWatermark URL param handler in overlay.js');
 });
 
+
+test('hall layout follows street perspective: donors in front, no overlapping seats, clear aisle', async () => {
+  const { HALL_LAYOUT, HALL_AISLE } = await import('../public/js/experience.js');
+  const SEAT_WIDTH = 86;
+  const rowY = row => HALL_LAYOUT.find(s => s.row === row).y;
+  const rowScale = row => HALL_LAYOUT.find(s => s.row === row).scale;
+  // Guest rows run from far (row 1, top, small) to near (last row); donors (row 0) are nearest.
+  const lastRow = Math.max(...HALL_LAYOUT.map(s => s.row));
+  for (let row = 1; row < lastRow; row++) {
+    assert.ok(rowY(row) < rowY(row + 1), `row ${row} should sit above row ${row + 1}`);
+    assert.ok(rowScale(row) < rowScale(row + 1), `row ${row} should be smaller than row ${row + 1}`);
+  }
+  assert.ok(rowY(0) > rowY(lastRow) && rowScale(0) > rowScale(lastRow), 'donor row must be the foreground');
+  // Neighbours in the same row never overlap.
+  for (let row = 0; row <= lastRow; row++) {
+    const seats = HALL_LAYOUT.filter(s => s.row === row);
+    for (const side of ['left', 'right']) {
+      const xs = seats.filter(s => s.side === side).map(s => s.x).sort((a, b) => a - b);
+      for (let i = 1; i < xs.length; i++) {
+        assert.ok(xs[i] - xs[i - 1] >= SEAT_WIDTH * seats[0].scale, `row ${row} ${side} seats overlap`);
+      }
+    }
+  }
+  // The performer's aisle stays clear and every seat stays on screen.
+  for (const s of HALL_LAYOUT) {
+    assert.ok(s.x <= HALL_AISLE.left || s.x >= HALL_AISLE.right, `seat ${s.rank} blocks the aisle`);
+    assert.ok(s.x - SEAT_WIDTH * s.scale / 2 > 0 && s.x + SEAT_WIDTH * s.scale / 2 < 1080, `seat ${s.rank} leaves the screen`);
+  }
+});

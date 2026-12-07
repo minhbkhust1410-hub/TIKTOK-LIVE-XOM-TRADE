@@ -3175,3 +3175,46 @@ body.spotlight-focus .street-flank-decor {
   opacity: 0.24 !important;
   transition: opacity 0.35s ease;
 }
+
+/* ── Đợt 1 (07/12/2026): street-perspective hall layout ─────────────────────
+   Seats now fan out over the whole street (see HALL_LAYOUT in experience.js).
+   These rules keep the decor clear of the crowd and keep names and chat
+   bubbles readable at every depth. */
+.street-flank-decor{top:965px}
+.cinema-hall-label{top:1015px}
+/* A talking trader rises above nearer rows so the bubble is never covered. */
+#hall .hall-person.talking{z-index:60 !important}
+.trader-speech{width:max-content;max-width:190px;min-width:0;font-size:15px;line-height:1.25;padding:6px 11px}
+.seat-badge{width:96px}
+.seat-name{font-size:15px;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.hall-person.front-row .seat-badge{width:156px}
+.hall-person.front-row .seat-name{max-width:112px}
+/* Empty donor seats in the foreground invite a gift. */
+.hall-person.vip-empty .seat-pad{
+  opacity:.9;
+  background:linear-gradient(180deg,#fbbf24 0%,#d97706 70%,#92400e 100%);
+  border:2px dashed #fde68a;
+}
+.hall-person.vip-empty .seat-vacant:not([hidden]){
+  display:block;position:absolute;left:50%;top:-34px;transform:translateX(-50%);
+  white-space:nowrap;padding:3px 10px;border-radius:999px;
+  background:rgba(30,18,12,.88);border:1.5px solid #fde68a;color:#fef08a;
+  font:700 15px/1.2 'Segoe UI Variable','Segoe UI',Arial,sans-serif;
+}
+/* The stool is a <span>; give empty seats a real block so the waiting stool
+   is drawn (occupied seats already show the stool inside the sprite). */
+.hall-person.empty .seat-pad{display:block}
+/* The badge is centred with translateX(-50%); its entrance must keep that
+   offset or the name slides half a seat to the right while someone sits down. */
+@keyframes seat-badge-enter{
+  0%{opacity:0;transform:translateX(-50%) translateY(18px)}
+  100%{opacity:1;transform:translateX(-50%) translateY(0)}
+}
+.hall-person.just-seated .seat-badge{animation:seat-badge-enter .95s cubic-bezier(.2,.8,.2,1) both}
+/* Outer-seat chat bubbles open inward so they never leave the screen. */
+@keyframes hall-speech-pop-edge{from{transform:translateY(1px) scale(.96)}to{transform:translateY(-4px) scale(1.02)}}
+.hall-person[data-edge] .trader-speech{animation-name:hall-speech-pop-edge}
+.hall-person[data-edge="left"] .trader-speech{left:0;transform:none;transform-origin:20% 100%}
+.hall-person[data-edge="left"] .trader-speech::before,.hall-person[data-edge="left"] .trader-speech::after{left:30px}
+.hall-person[data-edge="right"] .trader-speech{left:auto;right:0;transform:none;transform-origin:80% 100%}
+.hall-person[data-edge="right"] .trader-speech::before,.hall-person[data-edge="right"] .trader-speech::after{left:auto;right:22px;transform:none}
