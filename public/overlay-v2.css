@@ -3316,3 +3316,17 @@ body.spotlight-focus .street-flank-decor {
 }
 .tv-led-strip::before,
 .tv-led-strip::after{display:none}
+
+/* Đợt 3b · Màn hình TV thô: bỏ hết viền, đèn, bóng đổ và thanh tiêu đề,
+   chart chạy sát hai mép khung hình 1080px. */
+.forex-chart-board{
+  left:0!important;
+  width:1080px!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  background:#131722!important;
+}
+.forex-chart-board .tv-led-strip,
+.forex-chart-board .forex-board-header{display:none!important}
+.forex-chart-board .tv-brand-cover-icon{display:none!important}
