@@ -1,6 +1,6 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { bowPose } from './rituals.js';
-import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.8';
+import { HALL_LAYOUT } from './experience.js?v=hang-rong-v5.9';
 
 function hashId(str) {
   let h = 0;
@@ -70,7 +70,7 @@ const specialVariantClass = variant => variant === 12
           ? ' zen-bull-trader'
     : '';
 
-export function createHall(parent) {
+export function createHall(parent, options = {}) {
   let signature = '', collective = false, pending = null, moodTimer = null;
   let isInitialBoot = true;
   let ambientScene = 0;
@@ -179,8 +179,8 @@ export function createHall(parent) {
     isProcessingQueue = true;
     const task = entranceQueue.shift();
     try { task(); } catch {}
-    // Stagger arrival by 400ms for smooth, sequential one-by-one entrance
-    setTimeout(processQueue, 400);
+    // A brief stagger reads as people settling in without a 10-second parade.
+    setTimeout(processQueue, 90);
   }
 
   function queueEntrance(task) {
@@ -189,6 +189,160 @@ export function createHall(parent) {
       processQueue();
     }
   }
+
+  // ── Newcomer welcome ────────────────────────────────────────────────────
+  // 1. The newcomer's own character walks in from the camera side of the
+  //    street, up the aisle towards the chart and into their seat (the crowd
+  //    is drawn from behind, facing the chart); no name is shown yet.
+  // 2. The village head (Trưởng thôn) calls out on the loudspeaker.
+  // 3. Once seated, the name badge appears, the seat glows, the newcomer
+  //    waves, neighbours greet them by name and a female voice welcomes them.
+  const welcomedIds = new Set();
+  const rememberWelcomed = id => {
+    if (welcomedIds.size > 600) welcomedIds.clear();
+    welcomedIds.add(id);
+  };
+  const welcomeQueue = [];
+  let welcomeRunning = false;
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const herald = document.createElement('div');
+  herald.className = 'village-herald';
+  herald.hidden = true;
+  herald.setAttribute('aria-live', 'polite');
+  herald.innerHTML = `
+    <span class="herald-portrait" aria-hidden="true"><span class="herald-face">👩‍🌾</span><span class="herald-horn">📢</span></span>
+    <span class="herald-body"><b class="herald-title">TRƯỞNG THÔN</b><span class="herald-text"></span></span>`;
+  parent.append(herald);
+  const heraldText = herald.querySelector('.herald-text');
+  let heraldTimer = null;
+  const showHerald = (text, ms) => {
+    clearTimeout(heraldTimer);
+    heraldText.textContent = text;
+    herald.hidden = false;
+    herald.classList.remove('herald-in');
+    void herald.offsetWidth;
+    herald.classList.add('herald-in');
+    heraldTimer = setTimeout(() => { herald.hidden = true; }, ms);
+  };
+
+  const CALLS = [
+    'A lô a lô! Bà con ơi, xóm mình có khách mới kìa!',
+    'Loa loa! Có người vừa kéo ghế vào xóm, cả nhà nhìn kìa!',
+    'Bà con dịch ghế ra chút, có khách mới đang đi vào!'
+  ];
+  const GREETINGS = [
+    name => `Chào ${name} nhé! Trà đá có sẵn, cứ tự nhiên như ở nhà!`,
+    name => `Xóm Trade chào ${name}! Ngồi đây xem nến với cả xóm nha!`,
+    name => `${name} đến rồi! Cả xóm vỗ tay chào nào!`
+  ];
+  const NEIGHBOUR_LINES = [
+    name => `Chào ${name}!`,
+    name => `Ngồi đây nè ${name}!`,
+    () => 'Hàng xóm mới! 👋',
+    name => `${name} vào lệnh chưa?`
+  ];
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const shortName = name => {
+    const clean = String(name || 'bạn mới').trim();
+    return clean.length > 18 ? `${clean.slice(0, 17)}…` : clean;
+  };
+
+  const queueWelcome = item => {
+    welcomeQueue.push(item);
+    if (!welcomeRunning) runNextWelcome();
+  };
+
+  const runNextWelcome = () => {
+    const item = welcomeQueue.shift();
+    if (!item) { welcomeRunning = false; return; }
+    welcomeRunning = true;
+    const { slot, user } = item;
+    // The seat may have been reassigned while this viewer waited their turn.
+    if (slot.currentUserId !== user.id) { runNextWelcome(); return; }
+    playWelcome(item, welcomeQueue.length, () => setTimeout(runNextWelcome, 350));
+  };
+
+  const neighboursOf = slot => slots
+    .filter(other => other !== slot && other.currentUserId != null && other.row === slot.row && !other.element.classList.contains('awaiting-newcomer'))
+    .map(other => ({ other, d: Math.abs(parseFloat(other.element.style.left) - parseFloat(slot.element.style.left)) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 2)
+    .map(entry => entry.other);
+
+  const playWelcome = ({ slot, user, layout, frame, assignClasses }, backlog, done) => {
+    const name = shortName(user.name);
+    const quick = backlog >= 2 || reduceMotion;
+    const walkMs = quick ? 1500 : 2600;
+    showHerald(pick(CALLS), walkMs + 400);
+
+    const walker = document.createElement('div');
+    walker.className = 'hall-person occupied welcome-walker';
+    walker.setAttribute('aria-hidden', 'true');
+    const body = document.createElement('div');
+    body.className = 'seat-occupant';
+    const sprite = frame.cloneNode(true);
+    sprite.classList.add('hall-pose', 'active');
+    body.append(sprite);
+    walker.append(body);
+    parent.append(walker);
+
+    // Path: near the camera → up the aisle → sidestep into the seat.
+    const start = { x: 540, y: 1840, s: 1.3 };
+    const aisle = { x: 540, y: layout.y, s: layout.scale };
+    const seat = { x: layout.x, y: layout.y, s: layout.scale };
+    const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const t0 = performance.now();
+    const step = now => {
+      if (slot.currentUserId !== user.id) { walker.remove(); done(); return; }
+      const t = Math.min(1, (now - t0) / walkMs);
+      const split = .68; // most of the time is spent walking up the aisle
+      let x, y, s;
+      if (t < split) {
+        const k = ease(t / split);
+        x = start.x; y = start.y + (aisle.y - start.y) * k; s = start.s + (aisle.s - start.s) * k;
+      } else {
+        const k = ease((t - split) / (1 - split));
+        x = aisle.x + (seat.x - aisle.x) * k; y = aisle.y; s = aisle.s;
+      }
+      const stride = Math.sin((now - t0) / 115);
+      const bob = t < 1 ? Math.abs(stride) * -6 * s : 0;
+      walker.style.left = `${x}px`;
+      walker.style.top = `${y}px`;
+      walker.style.opacity = String(Math.min(1, (now - t0) / 260));
+      walker.style.transform = `translateX(-50%) translateY(${bob}px) scale(${s}) rotate(${t < 1 ? stride * 2.2 : 0}deg)`;
+      // Paint over the rows the walker is in front of, under the ones behind.
+      walker.style.zIndex = String(y > 1723 ? 21 : y > 1526 ? 17 : y > 1345 ? 15 : 13);
+      if (t < 1) { requestAnimationFrame(step); return; }
+
+      walker.remove();
+      slot.occupantEl.replaceChildren(frame);
+      slot.badgeEl.hidden = false;
+      assignClasses(true);
+      slot.element.classList.add('newcomer-spotlight', 'gesturing');
+      slot.gestureEl.textContent = '👋';
+      neighboursOf(slot).forEach((other, i) => {
+        other.speechEl.textContent = NEIGHBOUR_LINES[(i + Math.floor(Math.random() * 4)) % NEIGHBOUR_LINES.length](name);
+        other.element.classList.add('talking', 'greeting-newcomer');
+      });
+      const greeting = pick(GREETINGS)(name);
+      showHerald(greeting, 4200);
+      options.onNewcomerSeated?.({ name: user.name, isAmbient: !!user.isAmbient, greeting });
+      setTimeout(() => {
+        slot.element.classList.remove('just-seated', 'gesturing');
+        slot.gestureEl.textContent = '';
+        slots.forEach(other => {
+          if (other.element.classList.contains('greeting-newcomer')) {
+            other.element.classList.remove('talking', 'greeting-newcomer');
+            other.speechEl.textContent = '';
+          }
+        });
+      }, 3200);
+      setTimeout(() => slot.element.classList.remove('newcomer-spotlight'), 9000);
+      done();
+    };
+    requestAnimationFrame(step);
+  };
 
   const render = hall => {
     if (collective) { pending = hall; return; }
@@ -269,20 +423,29 @@ export function createHall(parent) {
           // Seat initial companion slots cleanly on boot without empty room flash
           slot.occupantEl.replaceChildren(frame);
           assignClasses(false);
+        } else if (user.fresh && !welcomedIds.has(user.id)) {
+          // A viewer who just arrived watches their own character walk in
+          // before their name appears: the seat waits empty until they sit.
+          rememberWelcomed(user.id);
+          slot.badgeEl.hidden = true;
+          slot.occupantEl.replaceChildren();
+          slot.element.className = 'hall-person empty awaiting-newcomer';
+          queueWelcome({ slot, user, layout, frame, assignClasses });
         } else {
-          // Subsequent dynamically arriving viewers enter sequentially one by one
+          // Rotation swaps are quiet: a short fade per seat, no crowd reaction.
           queueEntrance(() => {
             if (slot.currentUserId !== user.id) return;
             slot.occupantEl.replaceChildren(frame);
             assignClasses(true);
-            // A new real viewer makes their little corner of the room erupt.
-            if (!user.isAmbient) setMood('welcome', 3400);
             setTimeout(() => {
               slot.element.classList.remove('just-seated');
             }, 1400);
           });
         }
 
+      } else if (slot.element.classList.contains('awaiting-newcomer')) {
+        // Still walking in: keep the seat and name hidden until they sit down.
+        slot.currentUserData = user;
       } else {
         // Same occupant already seated: update rank/coins quietly without any re-render flicker
         slot.badgeEl.hidden = false;
@@ -290,7 +453,9 @@ export function createHall(parent) {
         slot.nameEl.textContent = user.name;
         slot.nameEl.title = `${user.name} · ${donor ? `${user.coins.toLocaleString('vi-VN')} xu` : 'Đang gồng lệnh'}`;
         const hasJustSeated = slot.element.classList.contains('just-seated');
+        const keep = ['newcomer-spotlight', 'gesturing', 'talking', 'greeting-newcomer'].filter(c => slot.element.classList.contains(c));
         slot.element.className = `hall-person occupied${hasJustSeated ? ' just-seated' : ''}${user.pinned || index < 4 ? ' vip front-row' : ''}${!donor ? ' participant' : ''}${SPIRITUAL_VARIANT_BY_SEAT[index] != null ? ' spiritual-trader' : ''}${specialVariantClass(slot.variant)}${personalityClasses(index)}`;
+        if (keep.length) slot.element.classList.add(...keep);
         applySeatBadgeVisual(slot, user);
       }
     });

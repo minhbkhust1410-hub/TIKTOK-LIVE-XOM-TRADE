@@ -1,7 +1,7 @@
 import { ART, createPose } from './temple-art.js?v=hang-rong-v3.2';
 import { TempleParticleEngine } from './particles.js?v=hang-rong-v3.1';
 import { sampleRitual } from './rituals.js?v=hang-rong-v2.0';
-import { createHall } from './hall.js?v=hang-rong-v5.12';
+import { createHall } from './hall.js?v=hang-rong-v5.13';
 import { createRitualStage } from './ritual-stage.js?v=hang-rong-v2.0';
 import { renderRitualBoard } from './ritual-board.js?v=hang-rong-v2.0';
 import { createNarration } from './narration.js?v=hang-rong-v2.0';
@@ -39,7 +39,26 @@ const noParticles = new Proxy({}, { get: () => () => {} });
 const particles = liteMode ? noParticles : new TempleParticleEngine($('particles'));
 particles.setIncenseTips([{ x: 540, y: 768 }]);
 
-const hall = createHall($('hall'));
+// The welcome voice follows the newcomer's walk-in (see hall.js). Arrivals
+// that land close together share one announcement instead of a voice pile-up.
+const pendingWelcomeNames = [];
+let welcomeVoiceTimer = null, lastWelcomeVoiceAt = 0;
+function flushWelcomeVoice() {
+  welcomeVoiceTimer = null;
+  const names = pendingWelcomeNames.splice(0);
+  if (!names.length || state?.config?.voiceEnabled === false) return;
+  lastWelcomeVoiceAt = Date.now();
+  const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} và ${names[1]}` : `${names[0]}, ${names[1]} và ${names.length - 2} bạn nữa`;
+  voiceEngine.speak(`Chào mừng ${who} đã kéo ghế vào Xóm Trade! Cả xóm chào bạn nhé!`, { priority: 3, category: 'join', voiceMode: 'female', pitch: 1.05, rate: 1.02 });
+}
+const hall = createHall($('hall'), {
+  onNewcomerSeated({ name }) {
+    pendingWelcomeNames.push(name);
+    if (welcomeVoiceTimer) return;
+    const wait = Math.max(300, 7000 - (Date.now() - lastWelcomeVoiceAt));
+    welcomeVoiceTimer = setTimeout(flushWelcomeVoice, wait);
+  }
+});
 const ritualStage = createRitualStage($('ritualLayer'));
 renderRitualBoard($('ritualTiers'));
 
@@ -727,9 +746,8 @@ function render(s) {
     } else if (activity.kind === 'like' && Number(activity.count) >= 1000) {
       handleThousandLikesCelebration({ nickname: activity.nickname, likeCount: activity.count });
     } else if (s.config?.voiceEnabled !== false) {
-      if (activity.kind === 'join') {
-        voiceEngine.speakWelcome(activity.nickname);
-      } else if (activity.kind === 'gift') {
+      // Joins are welcomed by name once the newcomer has walked to their seat.
+      if (activity.kind === 'gift') {
         voiceEngine.speakGift(activity.nickname, activity.giftName || 'Hoa Hồng', activity.quantity || activity.count || 1, activity.coins || s.notice?.coins || 0);
       }
     }
@@ -1550,6 +1568,8 @@ function showGuestEntrance(data = {}) {
 
 function triggerTraderWalkIn(data = {}) {
   if (!data) return;
+  // Joins get the in-street welcome walk (hall.js); only follows use this cue.
+  if (data.kind === 'join' || data.kind === 'auto-join') return;
   showGuestEntrance(data);
   walkInQueue.push(data);
   if (!isWalkInActive && (!state || !state.current)) {
@@ -2355,7 +2375,8 @@ function checkWalkerVariant(job) {
 // ============================================================================
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - lastFrame < 1000 / 30) return;
+  // Scenes are sampled from wall-clock time, so drawing every display frame is
+  // smooth at 60 Hz and stays correct if the browser drops to 30.
   lastFrame = now;
   if (!state) return;
 
@@ -2364,7 +2385,8 @@ function frame(now) {
 
   const job = state.current, activity = state.interactions?.current;
   const blocked = !!job && (job.action === 'fortune' || job.action === 'grand' || Date.now() - job.startedAt < (job.ritualStartDelay || 0));
-  $('interactionBubble').hidden = !activity || blocked || Date.now() >= activity.startedAt + activity.duration;
+  // A join is not announced here: the viewer first sees their own character walk in.
+  $('interactionBubble').hidden = !activity || activity.kind === 'join' || blocked || Date.now() >= activity.startedAt + activity.duration;
 
   if (!job) return;
 

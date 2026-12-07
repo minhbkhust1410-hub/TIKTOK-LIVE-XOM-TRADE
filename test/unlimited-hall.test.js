@@ -68,3 +68,20 @@ test('membership and comments are independent of per-person ritual cooldown',()=
   assert.equal(e.stats.session.participants.a.lastComment,'Xin bình an cho cả nhà');
   assert.equal(e.interactions.current.text,'Xin bình an cho cả nhà');
 });
+
+test('a new viewer gets a fixed front guest seat to walk into, without reshuffling the others', async () => {
+  const { NEWCOMER_GUEST_SLOTS, NEWCOMER_SPOTLIGHT_MS } = await import('../public/js/experience.js');
+  const people = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`p${i}`, { id: `p${i}`, name: `Khách ${i}`, joinedOrder: i + 1, joinedAt: 0 }]));
+  const now = 100000;
+  const before = hallView([], people, now, 0).seats;
+  const withNewcomer = { ...people, fresh: { id: 'fresh', name: 'Người mới', joinedOrder: 61, joinedAt: now - 2000 } };
+  const after = hallView([], withNewcomer, now, 0).seats;
+  const slot = 4 + NEWCOMER_GUEST_SLOTS[0];
+  assert.equal(after[slot].id, 'fresh');
+  assert.equal(after[slot].fresh, true);
+  // Everyone else keeps the seat they had.
+  after.forEach((user, i) => { if (i !== slot) assert.equal(user?.id, before[i]?.id); });
+  // After the spotlight the newcomer joins the normal rotation.
+  const later = hallView([], withNewcomer, now + NEWCOMER_SPOTLIGHT_MS + 1, 0).seats;
+  assert.ok(!later.some(user => user?.fresh));
+});

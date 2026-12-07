@@ -5,6 +5,12 @@ export const HALL_CAPACITY = 40;
 export const VISIBLE_HALL_CAPACITY = 28;
 export const PINNED_DONORS = 4;
 export const HALL_ROTATION_MS = 10000;
+// A new viewer keeps a fixed front guest seat this long so they can watch
+// themselves walk in and sit down, whatever page the rotation is on.
+export const NEWCOMER_SPOTLIGHT_MS = 30000;
+// Guest-seat indexes (seat index minus the 4 donor seats) used for newcomers:
+// nearest guest row, next to the aisle first; meme-character seats are avoided.
+export const NEWCOMER_GUEST_SLOTS = Object.freeze([16, 17, 19, 20, 21]);
 export const GIFT_TIERS = Object.freeze([
   { min: 1, label: 'Bói quẻ nến', action: 'fortune', icon: 'fortune' },
   { min: 3, label: 'Thắp nhang gồng lệnh', action: 'incense', icon: 'incense' },
