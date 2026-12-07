@@ -1151,7 +1151,7 @@ function updateOverlayTradingView(symbol = 'OANDA:XAUUSD', tf = '15', force = fa
     // OANDA's XAUUSD feed prints 3 decimals and a volume pane; FOREXCOM shows the
     // same spot gold with 2 decimals and no volume bars, which reads cleaner on stream.
     const embedSymbol = TV_EMBED_SYMBOLS[symbol] || symbol;
-    const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(embedSymbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%23131722&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
+    const directEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(embedSymbol)}&interval=${tf}&theme=dark&style=1&timezone=Asia%2FHo_Chi_Minh&locale=vi_VN&backgroundColor=%230b101c&gridColor=rgba(255%2C255%2C255%2C0.06)&hide_side_toolbar=1&hide_top_toolbar=1&hide_legend=1&allow_symbol_change=0&save_image=0&withdateranges=0`;
     const existingIframe = container.querySelector('iframe');
     if (existingIframe) {
       if (existingIframe.src !== directEmbedUrl) existingIframe.src = directEmbedUrl;

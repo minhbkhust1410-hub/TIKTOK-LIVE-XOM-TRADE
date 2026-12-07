@@ -3455,3 +3455,72 @@ body.spotlight-focus .street-flank-decor {
 /* Ô YouTube của show: góc phải dưới, ngay dưới hàng ghế VIP, tránh cột bình
    luận bên trái của TikTok. */
 .yt-show-box{left:auto;right:14px;top:1568px}
+
+/* ── Chart kính gương (07/12): chart nằm trong một tấm kính dày nổi trên phố.
+   Vành kính mờ (blur) cho thấy phố nhòe phía sau, viền sáng mảnh, phản chiếu
+   chéo và một vệt sáng lướt qua chậm. Chart nhúng không cho nền trong suốt nên
+   lớp kính bao quanh và phủ rất nhạt lên trên, nến và giá vẫn rõ.
+   Mọi lớp phủ đều pointer-events:none. */
+.forex-chart-board{
+  left:14px!important;width:1052px!important;
+  padding:12px!important;
+  border-radius:32px!important;
+  background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.06) 40%,rgba(120,160,255,.10) 100%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(170%) brightness(.9);
+  backdrop-filter:blur(18px) saturate(170%) brightness(.9);
+  box-shadow:
+    0 34px 80px rgba(0,0,0,.6),
+    0 10px 24px rgba(0,0,0,.35),
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(255,255,255,.12)!important;
+}
+.forex-chart-board .forex-tv-frame{
+  border-radius:22px;background:#0b101c!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 2px 10px rgba(0,0,0,.5);
+}
+.chart-glass{position:absolute;inset:0;z-index:30;pointer-events:none;border-radius:inherit;overflow:hidden}
+/* Viền kính sáng mảnh: sáng ở góc trên trái, nhạt dần, ánh xanh lạnh ở góc dưới phải. */
+.chart-glass .glass-edge{
+  position:absolute;inset:0;border-radius:inherit;padding:2px;
+  background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,240,205,.35) 20%,rgba(255,255,255,.06) 46%,rgba(150,205,255,.25) 80%,rgba(255,255,255,.7));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+/* Mặt gương phủ lên chart (trong vùng 12px vào trong): ánh đỉnh + vệt phản chiếu chéo. */
+.chart-glass .glass-sheen{
+  position:absolute;inset:12px;border-radius:22px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.02) 12%,transparent 26%),
+    linear-gradient(118deg,transparent 14%,rgba(255,255,255,.07) 22%,rgba(255,255,255,.02) 31%,transparent 37%,transparent 64%,rgba(255,255,255,.035) 70%,transparent 76%),
+    radial-gradient(130% 60% at 50% 115%,rgba(0,0,0,.3),transparent 60%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 40px rgba(0,0,0,.35);
+}
+.chart-glass::after{
+  content:'';position:absolute;left:-35%;top:0;width:24%;height:100%;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,.10),transparent);
+  transform:skewX(-14deg);animation:glass-glint 11s ease-in-out infinite;
+}
+@keyframes glass-glint{0%,72%{left:-35%}100%{left:135%}}
+@media (prefers-reduced-motion:reduce){.chart-glass::after{animation:none;display:none}}
+
+/* Ba nhãn đầu màn hình đổi sang kính tối, chữ trắng, viền sáng mảnh cho đồng bộ. */
+.stage-header .stage-brand-wrap,
+.stage-header .hall-roster-pill,
+.stage-header .stage-channel-wrap{
+  background:linear-gradient(150deg,rgba(40,48,70,.78),rgba(8,11,20,.82))!important;
+  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid rgba(255,255,255,.32)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45)!important;
+}
+.stage-header .stage-brand-wrap *,
+.stage-header .hall-roster-pill *,
+.stage-header .stage-channel-wrap *{
+  background:transparent!important;border-color:rgba(255,255,255,.22)!important;
+  color:#f8fafc!important;text-shadow:0 1px 3px rgba(0,0,0,.6)!important;box-shadow:none!important;
+}
+/* Miếng che logo TradingView: dời theo vành kính 12px và cùng màu nền chart mới. */
+.forex-chart-board .tv-brand-cover{
+  left:calc(10px * var(--chart-zoom, 2.05) + 12px);
+  bottom:calc(42px * var(--chart-zoom, 2.05) + 12px);
+  background:#0b101c!important;
+}
